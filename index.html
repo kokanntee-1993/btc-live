@@ -149,8 +149,9 @@ async function load(){
     draw();connect();pollOI();
   }catch(e){if(g===gen)msg('读不到币安数据（'+e.message+'）。5 秒后重试。');setTimeout(()=>{if(g===gen)load()},5000)}
 }
+let vpGen=0;
 async function loadVP(){
-  const c=vpCfg,now=Date.now();
+  const c=vpCfg,now=Date.now(),g=++vpGen;
   if(c.rg==='vis'){vpVis();return}
   let iv='1h',lim=168,st=null;
   if(c.rg==='24h'){iv='5m';lim=288}
@@ -158,10 +159,10 @@ async function loadVP(){
   else if(c.rg==='30d'){iv='1h';lim=720}
   else if(c.rg==='cus'){const t=Date.parse(c.start+':00+08:00');if(!isFinite(t)||t>=now){vp=null;drawVP();return}
     const span=now-t;iv=span<=5*86400000?'5m':span<=15*86400000?'15m':span<=62*86400000?'1h':'4h';st=t;lim=1500}
-  try{const k=await getJ(`${API}/fapi/v1/klines?symbol=${SYM}&interval=${iv}&limit=${lim}`+(st?`&startTime=${st}`:''));vp=calcVP(k.map(parseK),c.bins,c.va);drawVP()}catch(e){}
+  try{const k=await getJ(`${API}/fapi/v1/klines?symbol=${SYM}&interval=${iv}&limit=${lim}`+(st?`&startTime=${st}`:''));if(g!==vpGen)return;vp=calcVP(k.map(parseK),c.bins,c.va);drawVP()}catch(e){}
 }
 function vpVis(){
-  if(!chart||!bars.length)return;
+  if(!chart||!bars.length)return;++vpGen;
   const r=chart.timeScale().getVisibleLogicalRange();if(!r)return;
   const a=Math.max(0,Math.floor(r.from)),b=Math.min(bars.length-1,Math.ceil(r.to));
   if(b<=a)return;vp=calcVP(bars.slice(a,b+1),vpCfg.bins,vpCfg.va);drawVP();
