@@ -460,14 +460,14 @@ function onTap(p){
   if(mode==='x'){let bi=-1,bd=14;drw.forEach((d,i)=>{const v=dist(p.point.x,p.point.y,d);if(v<bd){bd=v;bi=i}});
     if(bi>=0){drw.splice(bi,1);saveD()}
     else{const k=boxes.findIndex(b=>{const t=bTop(b),o=bBot(b);return t!=null&&dist(p.point.x,p.point.y,{k:'r',a:{t:b.t0/1000+OFF,p:t},b:{t:b.t1?b.t1/1000+OFF:tOf(bars.length+1),p:o}})<14});if(k>=0){boxes.splice(k,1);saveB();drawVP()}}}
-  else if(mode==='h'){drw.push({k:'h',a:pt});saveD()}
+  else if(mode==='h'){drw.push({k:'h',a:pt});saveD();mode=''}
   else if(!pend){pend={k:mode,a:pt}}
   else if(pend.k==='v'){
     const ta=Math.min(pend.a.t,pt.t),tb=Math.max(pend.a.t,pt.t),live=lgOf(tb)>=bars.length-1.5;
     const b={id:'b'+Date.now(),top:Math.round(Math.max(pend.a.p,pt.p)),bot:Math.round(Math.min(pend.a.p,pt.p)),t0:(ta-OFF)*1000,t1:live?null:(tb-OFF)*1000};
     boxes.push(b);saveB();pend=null;mode='';calcBox(b);drawVP();
   }
-  else{drw.push({k:pend.k,a:pend.a,b:pt});pend=null;saveD()}
+  else{drw.push({k:pend.k,a:pend.a,b:pt});pend=null;saveD();mode=''}
   drUI();S.drP&&S.drP.req();
 }
 $('drw').addEventListener('click',e=>{
