@@ -302,12 +302,16 @@ function tOf(l){
   if(l<=0)return tsec(0)+l*d;
   const a=Math.floor(l);return tsec(a)+(l-a)*(tsec(a+1)-tsec(a));
 }
+function lx(ts,l){ // 逻辑位置 → 横坐标（库只认整数，小数自己插值）
+  const a=Math.floor(l),xa=ts.logicalToCoordinate(a);if(xa==null)return null;
+  if(l===a)return xa;const xb=ts.logicalToCoordinate(a+1);return xb==null?xa:xa+(l-a)*(xb-xa);
+}
 function drPrim(){
   let req=()=>{};
   return {attached(p){req=p.requestUpdate},detached(){},updateAllViews(){},req:()=>req(),
     paneViews(){return [{zOrder:()=>'top',renderer:()=>({draw(t){
       if(!S.c)return;const ts=chart.timeScale();
-      const X=tt=>{const l=lgOf(tt);return l==null?null:ts.logicalToCoordinate(l)},Y=p=>S.c.priceToCoordinate(p);
+      const X=tt=>{const l=lgOf(tt);return l==null?null:lx(ts,l)},Y=p=>S.c.priceToCoordinate(p);
       t.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{
         const wn=css('--warn');x.lineWidth=1.5;x.strokeStyle=wn;x.fillStyle=wn;x.font='11px system-ui';
         const all=pend?drw.concat([{k:pend.k,a:pend.a,b:pend.a,pv:1}]):drw;
@@ -329,7 +333,7 @@ function drUI(){
   $('hint').textContent=mode?(pend?'再点一下完成':MODES.find(m=>m[0]===mode)[2])+'（再点按钮取消）':'';
 }
 function dist(px,py,d){
-  const ts=chart.timeScale(),X=tt=>ts.logicalToCoordinate(lgOf(tt)),Y=p=>S.c.priceToCoordinate(p);
+  const ts=chart.timeScale(),X=tt=>lx(ts,lgOf(tt)),Y=p=>S.c.priceToCoordinate(p);
   const ya=Y(d.a.p);if(d.k==='h')return Math.abs(py-ya);
   const xa=X(d.a.t),xb=X(d.b.t),yb=Y(d.b.p);
   if(d.k==='r'){const l=Math.min(xa,xb),r=Math.max(xa,xb),tp=Math.min(ya,yb),bt=Math.max(ya,yb);return (px>=l-8&&px<=r+8&&py>=tp-8&&py<=bt+8)?0:99}
