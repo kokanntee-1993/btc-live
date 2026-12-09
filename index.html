@@ -8,90 +8,102 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>BTC 实时</title>
 <style>
-/* VOICE: 专业看盘软件，图标代替文字，数字说话
-   IDEA: 一块全屏盯盘屏：细顶栏、左侧图标工具条、指标藏进菜单
-   PICTURE: K线占满整屏，数值浮在图左上角
-   COLOUR and TYPE: 深色盘面，红绿只表示涨跌，蓝色是可点的；数字等宽
-   LAYOUT: 手机竖屏：顶栏 2 行，左侧 40px 工具条，其余全给图 */
-:root{--bg:#0f1115;--panel:#171b21;--ink:#e9ecef;--ink2:#a7adb5;--muted:#6f7680;--line:#252a31;
-  --up:#22b07d;--dn:#e5534b;--acc:#3b8beb;--warn:#d9a13b;
+/* VOICE: 手机看盘 App，图标代替文字，数字说话
+   IDEA: 一块全屏盯盘屏：顶部报价、图上浮着可折叠的指标列表、底部工具栏
+   PICTURE: K线占满整屏，成交量垫在主图底部
+   COLOUR and TYPE: 白底为主（可切深色），红绿只表示涨跌，蓝色是可点的；数字等宽
+   LAYOUT: 手机竖屏：顶部 2 行报价，中间全是图，底部一排图标 */
+:root{--bg:#ffffff;--panel:#f2f3f5;--ink:#131722;--ink2:#4a505b;--muted:#8a909a;--line:#eceef1;--grid:#f3f4f6;
+  --up:#12a37f;--dn:#e04848;--acc:#2f6bff;--warn:#e8930c;--vah:#e04848;--poc:#2f6bff;--val:#2e9e5a;
   --num:ui-monospace,"SF Mono","Roboto Mono",Menlo,Consolas,monospace;
   --body:"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
-:root[data-theme=light]{--bg:#ffffff;--panel:#f3f4f6;--ink:#111418;--ink2:#474d55;--muted:#7a8089;--line:#e3e5e8;--up:#0f8f63;--dn:#c73434;--acc:#2a78d6;--warn:#b07000}
+:root[data-theme=dark]{--bg:#0f1115;--panel:#1a1e25;--ink:#e9ecef;--ink2:#a7adb5;--muted:#6f7680;--line:#262b33;--grid:#1b1f26;--up:#22b07d;--dn:#e5534b;--acc:#4a86f0;--warn:#e0a640}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 var(--body);-webkit-text-size-adjust:100%}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.top{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
-.sym{font-weight:700;font-size:15px;white-space:nowrap}
-.sym small{font-weight:600;font-size:11px;color:var(--muted);margin-left:4px;border:1px solid var(--line);border-radius:4px;padding:0 4px}
-.px{font-size:20px;font-weight:700;margin-left:auto}
-.px.u,.chg.u{color:var(--up)}.px.d,.chg.d{color:var(--dn)}
-.chg{font-size:12px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
-.dot.on{background:var(--up);box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}.dot.bad{background:var(--dn)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.top{padding:6px 12px 4px}
+.r1{display:flex;align-items:center;gap:8px}
+.coin{width:22px;height:22px;border-radius:50%;background:#f7931a;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+.sym{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;margin-left:auto}
+.dot.on{background:var(--up);box-shadow:0 0 0 4px color-mix(in srgb,var(--up) 22%,transparent)}.dot.bad{background:var(--dn)}
 #stx{font-size:11px;color:var(--dn)}
-.bar2{display:flex;align-items:center;gap:2px;padding:2px 6px;border-bottom:1px solid var(--line)}
-#tfs{display:flex;gap:2px;flex:1}
-#tfs button{flex:1;min-height:34px;border:0;background:none;border-radius:6px;font-size:13px;font-weight:600;color:var(--ink2)}
-#tfs button[aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
-.ib{min-width:38px;min-height:34px;border:0;background:none;border-radius:6px;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-style:italic;font-size:15px}
-.ib svg,.side svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.sep{width:1px;height:20px;background:var(--line);margin:0 2px}
-#wrap{flex:1;position:relative;display:flex;min-height:260px}
-.side{width:40px;flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;border-right:1px solid var(--line)}
-.side button{width:34px;height:34px;border:0;background:none;border-radius:6px;color:var(--ink2);display:flex;align-items:center;justify-content:center}
-.side button[aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,transparent)}
-.side .sep{width:20px;height:1px;margin:3px 0}
-#chart{flex:1;position:relative}
+.r2{font-size:15px;margin-top:2px}
+.u{color:var(--up)}.d{color:var(--dn)}
+#wrap{flex:1;position:relative;min-height:260px}
+#chart{position:absolute;inset:0}
 #chart .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;text-align:center}
-.leg{position:absolute;left:46px;top:4px;right:70px;z-index:3;font-size:11px;color:var(--ink2);display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;line-height:1.35}
-.leg b{font-weight:600}
-.leg .k{color:var(--muted)}
-.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;z-index:4;font-size:12px;color:#111;background:var(--warn);border-radius:14px;padding:4px 12px;pointer-events:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.lg{position:absolute;left:6px;top:2px;z-index:3;max-width:calc(100% - 84px);display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+#ohlc{font-size:11px;color:var(--ink2);pointer-events:none;display:flex;gap:6px;flex-wrap:wrap;background:color-mix(in srgb,var(--bg) 75%,transparent);border-radius:4px;padding:0 3px}
+#ohlc:empty{display:none}
+.row{display:flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--bg) 82%,transparent);border-radius:6px;padding:0 2px 0 6px;font-size:13px;min-height:32px}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;color:var(--ink)}
+.row .pa{color:var(--muted);font-size:12px;margin-left:4px;white-space:nowrap}
+.row.off .nm,.row.off .pa{opacity:.45}
+.row button{width:34px;height:32px;border:0;background:none;color:var(--ink2);display:flex;align-items:center;justify-content:center;padding:0}
+.row button svg{width:19px;height:19px}
+.lgt{min-width:46px;height:34px;border:1px solid var(--line);background:var(--bg);border-radius:6px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;color:var(--ink2);margin-top:2px}
+.lgt svg{width:16px;height:16px}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:60px;z-index:4;font-size:12px;color:#fff;background:#131722;border-radius:14px;padding:5px 12px;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 .hint:empty{display:none}
-.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+.dtools{position:absolute;left:8px;right:8px;bottom:8px;z-index:4;display:flex;justify-content:space-around;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);padding:4px}
+.dtools[hidden]{display:none}
+.dtools button{flex:1;min-height:44px;border:0;background:none;border-radius:8px;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;gap:1px}
+.dtools button[aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.bot{display:flex;align-items:center;border-top:1px solid var(--line);padding:2px 4px}
+.bot button{flex:1;min-height:48px;border:0;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:2px;border-radius:8px}
+.bot button[aria-pressed=true]{color:var(--acc)}
+.bot .tfb{flex:1.4;font-size:17px;font-weight:600;white-space:nowrap}
+.bot .fx{font-style:italic;font-weight:700;font-size:19px}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}
 .sheet[hidden]{display:none}
-.sh{width:100%;max-height:78vh;overflow:auto;background:var(--bg);border-radius:14px 14px 0 0;padding:6px 12px calc(14px + env(safe-area-inset-bottom))}
-.shh{display:flex;align-items:center;justify-content:space-between;padding:6px 0 8px;font-weight:700;font-size:15px}
-.shh button{border:0;background:none;color:var(--ink2);font-size:20px;min-width:40px;min-height:36px}
-.it{display:flex;align-items:center;gap:10px;min-height:46px;border-top:1px solid var(--line);font-size:14px}
-.it .ic{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex:none}
-.it span.t{flex:1}.it span.t small{display:block;color:var(--muted);font-size:11px}
-.sw{width:42px;height:24px;border-radius:12px;border:0;background:var(--line);position:relative;flex:none}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.sh{width:100%;max-height:80vh;overflow:auto;background:var(--bg);border-radius:14px 14px 0 0;padding:6px 14px calc(14px + env(safe-area-inset-bottom))}
+.shh{display:flex;align-items:center;justify-content:space-between;padding:6px 0 8px;font-weight:700;font-size:16px}
+.shh button{border:0;background:none;color:var(--ink2);font-size:22px;min-width:44px;min-height:40px}
+.it{display:flex;align-items:center;gap:10px;min-height:50px;border-top:1px solid var(--line);font-size:15px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;padding:0}
+.it .ic{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.it span.t{flex:1}.it span.t small{display:block;color:var(--muted);font-size:12px}
+.it[aria-pressed=true]{color:var(--acc);font-weight:700}
+.sw{width:44px;height:26px;border-radius:13px;border:0;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
 .sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]::after{left:21px}
-.danger{width:100%;min-height:40px;margin-top:10px;border:1px solid var(--line);background:none;border-radius:8px;color:var(--dn);font-weight:600}
+.fld{display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--line)}
+.fld span{flex:1}
+.fld input{width:96px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:2px 8px;text-align:right}
+.pri{width:100%;min-height:44px;margin-top:10px;border:0;background:var(--acc);color:#fff;border-radius:10px;font-weight:700}
+.danger{width:100%;min-height:44px;margin-top:10px;border:1px solid var(--line);background:none;border-radius:10px;color:var(--dn);font-weight:600}
 .vps{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
-.vps .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.vps .row2,.vps .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center;background:none;padding:0;min-height:0}
 .vps .row>span{width:4.5em;flex:none}
-.vps button{flex:1 1 auto;min-height:34px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);padding:0 6px}
+.vps button{flex:1 1 auto;min-height:36px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);padding:0 6px}
 .vps button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .vps .bx{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px}
-.vps input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:2px 6px;flex:1}
+.vps input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:2px 6px;flex:1}
 @media (prefers-reduced-motion:reduce){.sw::after{transition:none}}
 </style>
 </head>
 <body>
 <header class="top">
-  <span class="sym">BTCUSDT<small>永续</small></span>
-  <span class="dot" id="dot" title="连接状态"></span><span id="stx"></span>
-  <span class="px num" id="px">—</span><span class="chg num" id="chg"></span>
+  <div class="r1"><span class="coin">₿</span><span class="sym">BTCUSDT 永续</span><span class="dot" id="dot" title="连接状态"></span><span id="stx"></span></div>
+  <div class="r2 num"><span id="px">—</span> <span id="chg"></span></div>
 </header>
-<div class="bar2">
-  <nav id="tfs" aria-label="周期"></nav>
-  <span class="sep"></span>
-  <button type="button" class="ib" id="fx" aria-label="指标">ƒx</button>
-  <button type="button" class="ib" id="vpb" aria-label="VP 箱设置"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h9M3 12h14M3 15h7"/></svg></button>
-  <button type="button" class="ib" id="thm" aria-label="切换深浅色"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
-</div>
 <div id="wrap">
-  <div class="side" id="drw" aria-label="画线工具"></div>
   <div id="chart"><div class="msg" id="cmsg">载入图表…</div></div>
-  <div class="leg num" id="leg"></div>
+  <div class="lg"><div id="ohlc" class="num"></div><div id="ilist" style="display:flex;flex-direction:column;gap:1px;align-items:flex-start"></div><button type="button" class="lgt" id="lgt"></button></div>
   <div class="hint" id="hint"></div>
+  <div class="dtools" id="drw" hidden aria-label="画线工具"></div>
 </div>
+<footer class="bot">
+  <button type="button" class="tfb" id="tfb"></button>
+  <button type="button" id="pen" aria-label="画线" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/><path d="M3 22c3-1 6 1 9-1"/></svg></button>
+  <button type="button" class="fx" id="fx" aria-label="指标">ƒx</button>
+  <button type="button" id="vpb" aria-label="VP 箱"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h8M3 12h12M3 15h6"/></svg></button>
+  <button type="button" id="dru" aria-label="撤销"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button type="button" id="more" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+</footer>
 <div class="sheet" id="sheet" hidden><div class="sh" role="dialog" aria-modal="true"><div class="shh"><span id="shT"></span><button type="button" id="shX" aria-label="关闭">✕</button></div><div id="ind"></div><div class="vps" id="vps"></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
@@ -99,12 +111,16 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 {
 const API='https://fapi.binance.com', WS='wss://fstream.binance.com/market/stream?streams=';
 const SYM='BTCUSDT', sym='btcusdt', OFF=8*3600; // 显示马来西亚/新加坡时间
-const TF=[['1m','1m','5m'],['5m','5m','5m'],['15m','15m','15m'],['1h','1H','1h'],['4h','4H','4h'],['1d','1D','1d']]; // [K线周期, 名字, OI周期]
+const TF=[['1m','1分钟','5m'],['5m','5分钟','5m'],['15m','15分钟','15m'],['1h','1小时','1h'],['4h','4小时','4h'],['1d','1天','1d']]; // [K线周期, 名字, OI周期]
 const LAY=[['sg','K线信号'],['dv','背离'],['oi','OI'],['cvd','CVD'],['cmf','CMF'],['mfi','MFI'],['conc','筹码'],['woi','巨鲸'],['vp','自动VP']];
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let tf=ls.get('bc_tf','1h'), show=Object.assign({vp:false,sg:true,dv:true,oi:true,cvd:true,cmf:false,mfi:false,conc:false,woi:false},(o=>{delete o.vp;return o})(ls.get('bc_show',{})),ls.get('bc_show2',{}));
+let tf=ls.get('bc_tf','1h'), show=Object.assign({ma:true,vol:true,bb:false,rsi:true,vp:false,sg:true,dv:true,oi:false,cvd:false,cmf:false,mfi:false,conc:false,woi:false},(o=>{delete o.vp;return o})(ls.get('bc_show',{})),ls.get('bc_show2',{}));
 if(!TF.some(x=>x[0]===tf))tf='1h';
+const PDEF={ma:{a:5,b:20,c:60,d:200},bb:{n:20,k:2},rsi:{n:14,b:20,k:2},mfi:{n:14},cmf:{n:20}};
+let par=ls.get('bc_par',{});Object.keys(PDEF).forEach(k=>{par[k]=Object.assign({},PDEF[k],par[k]||{})});
+let hid=ls.get('bc_hid',{});
+const on=k=>!!show[k]&&!hid[k];
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fp=(n,d=1)=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fk=n=>n==null||!isFinite(n)?'—':(Math.abs(n)>=1000?(n/1000).toFixed(1)+'K':n.toFixed(0));
@@ -148,10 +164,19 @@ function calcVP(k,N0,VA){
   return {poc:mid(poc),vah:lo+(H+1)*step,val:lo+L*step,lo,step,v,L,H,pi:poc,t0:k[0].t,t1:k[k.length-1].t};
 }
 /* ---------- 第 2 阶段指标 ---------- */
-const MFN=14,CMN=20,PV=3;
-function indAt(from){ // MFI(14)、CMF(20)，from 之后重算
+const PV=3;
+const sma=(i,L,f)=>{if(i<L-1)return null;let s=0;for(let j=i-L+1;j<=i;j++){const v=f(bars[j]);if(v==null)return null;s+=v}return s/L};
+const sdv=(i,L,f,m)=>{let s=0;for(let j=i-L+1;j<=i;j++)s+=(f(bars[j])-m)**2;return Math.sqrt(s/L)};
+function indAt(from){ // 均线、BB、RSI+Bands、MFI、CMF：from 之后重算
+  const MFN=+par.mfi.n||14,CMN=+par.cmf.n||20,M=par.ma,B=par.bb,R=par.rsi,RN=+R.n||14;
   for(let i=Math.max(0,from);i<bars.length;i++){
-    const b=bars[i];
+    const b=bars[i],C=x=>x.c;
+    ['a','b','c','d'].forEach(q=>{b['ma'+q]=sma(i,+M[q]||1,C)});
+    const bm=sma(i,+B.n||20,C);if(bm==null){b.bbm=b.bbu=b.bbl=null}else{const sd=sdv(i,+B.n||20,C,bm);b.bbm=bm;b.bbu=bm+(+B.k)*sd;b.bbl=bm-(+B.k)*sd}
+    if(i===0){b.ag=b.al=null;b.rsi=null}else{const p=bars[i-1],ch=b.c-p.c,g=Math.max(ch,0),l=Math.max(-ch,0);
+      if(p.ag==null){b.ag=g;b.al=l;b.rn=1}else if((p.rn||0)<RN){const n=(p.rn||0)+1;b.ag=(p.ag*(n-1)+g)/n;b.al=(p.al*(n-1)+l)/n;b.rn=n}else{b.ag=(p.ag*(RN-1)+g)/RN;b.al=(p.al*(RN-1)+l)/RN;b.rn=RN}
+      b.rsi=b.rn>=RN?(b.al===0?100:100-100/(1+b.ag/b.al)):null}
+    const rm=sma(i,+R.b||20,x=>x.rsi);if(rm==null){b.rb=b.ru=b.rl=null}else{const sd=sdv(i,+R.b||20,x=>x.rsi,rm);b.rb=rm;b.ru=rm+(+R.k)*sd;b.rl=rm-(+R.k)*sd}
     if(i>=MFN){let ps=0,ng=0;for(let j=i-MFN+1;j<=i;j++){const a=bars[j],z=bars[j-1],tp=(a.h+a.l+a.c)/3,tz=(z.h+z.l+z.c)/3;if(tp>tz)ps+=tp*a.v;else if(tp<tz)ng+=tp*a.v}b.mfi=ng===0?100:100-100/(1+ps/ng)}else b.mfi=null;
     if(i>=CMN-1){let mv=0,vv=0;for(let j=i-CMN+1;j<=i;j++){const a=bars[j],r=a.h-a.l;mv+=r>0?((a.c-a.l)-(a.h-a.c))/r*a.v:0;vv+=a.v}b.cmf=vv?mv/vv:0}else b.cmf=null;
   }
@@ -277,6 +302,10 @@ function upd(b,oiOnly){
     lastBarT=b.t;
     S.c.update({time:t,open:b.o,high:b.h,low:b.l,close:b.c});
     if(S.cvd)S.cvd.update({time:t,value:b.cvd});
+    if(S.vol)S.vol.update({time:t,value:b.v,color:b.c>=b.o?'rgba(18,163,127,.45)':'rgba(224,72,72,.45)'});
+    if(S.ma)Object.entries(S.ma).forEach(([q,sr])=>{const v=b['ma'+q];if(v!=null)sr.update({time:t,value:v})});
+    if(S.bb)Object.entries(S.bb).forEach(([q,sr])=>{if(b[q]!=null)sr.update({time:t,value:b[q]})});
+    if(S.rsi)Object.entries(S.rsi).forEach(([q,sr])=>{if(b[q]!=null)sr.update({time:t,value:b[q]})});
     if(S.cmf&&b.cmf!=null)S.cmf.update({time:t,value:b.cmf});
     if(S.mfi&&b.mfi!=null)S.mfi.update({time:t,value:b.mfi});
   }
@@ -299,25 +328,25 @@ let lastPx=null;
 function head(){
   const b=bars[bars.length-1];if(!b)return;
   const el=$('px');el.textContent=fp(b.c);
-  if(lastPx!=null&&b.c!==lastPx)el.className='px num '+(b.c>lastPx?'u':'d');lastPx=b.c;
+  lastPx=b.c;
   document.title=fp(b.c,0)+' · BTC';
-  if(open24){const p=(b.c-open24)/open24*100;$('chg').textContent=(p>=0?'+':'')+p.toFixed(2)+'%';$('chg').className='chg num '+(p>=0?'u':'d')}
+  if(open24){const a=b.c-open24,p=a/open24*100;$('chg').textContent=`${a>=0?'+':''}${fp(a)} (${p>=0?'+':''}${p.toFixed(2)}%)`;$('chg').className=p>=0?'u':'d';el.className=p>=0?'u':'d'}
 }
 let hover=false;
 const SGN={sweepU:'刺破前低收回',sweepD:'刺破前高收回',engU:'看涨吞没',engD:'看跌吞没',wickU:'长下影',wickD:'长上影'};
 function legend(i){
-  const b=bars[i];if(!b){$('leg').textContent='';return}
+  const b=bars[i];if(!b||!hover){$('ohlc').textContent='';return}
   const d=new Date(b.t+OFF*1000).toISOString(),ts=tf==='1d'?d.slice(5,10):d.slice(5,16).replace('T',' ');
-  const cl=b.c>=b.o?'var(--up)':'var(--dn)',ch=(b.c-b.o)/b.o*100,V=(k,v)=>`<span><span class="k">${k}</span> <b style="color:${cl}">${v}</b></span>`;
-  $('leg').innerHTML=`<span class="k">${ts}</span>`+V('O',fp(b.o))+V('H',fp(b.h))+V('L',fp(b.l))+V('C',fp(b.c))+`<b style="color:${cl}">${ch>=0?'+':''}${ch.toFixed(2)}%</b>`+
-    (b.sg&&show.sg?`<b style="color:${b.sg.endsWith('U')?'var(--up)':'var(--dn)'}">${SGN[b.sg]}${b.sg.endsWith('U')?'↑':'↓'}</b>`:'')+(b.dv&&show.dv?`<b style="color:${b.dv==='bull'?'var(--up)':'var(--dn)'}">${b.dv==='bull'?'底背离':'顶背离'}</b>`:'');
+  const cl=b.c>=b.o?'u':'d',V=(k,v)=>`<span>${k}<b class="${cl}">${v}</b></span>`;
+  $('ohlc').innerHTML=`<span>${ts}</span>`+V('开',fp(b.o))+V('高',fp(b.h))+V('低',fp(b.l))+V('收',fp(b.c))+
+    (on('rsi')&&b.rsi!=null?V(' RSI',b.rsi.toFixed(1)):'')+(b.sg&&on('sg')?`<b class="${b.sg.endsWith('U')?'u':'d'}">${SGN[b.sg]}</b>`:'')+(b.dv&&on('dv')?`<b class="${b.dv==='bull'?'u':'d'}">${b.dv==='bull'?'底背离':'顶背离'}</b>`:'');
 }
 const SGS={sweepU:'刺',sweepD:'刺',engU:'吞',engD:'吞',wickU:'影',wickD:'影'};
 function markers(){
   if(!S.mk)return;
   const up=css('--up'),dn=css('--dn'),m=[];
-  if(show.sg)bars.forEach(b=>{if(b.x&&b.sg){const U=b.sg.endsWith('U');m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:U?'arrowUp':'arrowDown',color:U?up:dn,text:SGS[b.sg]})}});
-  if(show.dv)bars.forEach(b=>{if(b.dv){const U=b.dv==='bull';m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:'circle',color:U?up:dn,text:U?'底背':'顶背'})}});
+  if(on('sg'))bars.forEach(b=>{if(b.x&&b.sg){const U=b.sg.endsWith('U');m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:U?'arrowUp':'arrowDown',color:U?up:dn,text:SGS[b.sg]})}});
+  if(on('dv'))bars.forEach(b=>{if(b.dv){const U=b.dv==='bull';m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:'circle',color:U?up:dn,text:U?'底背':'顶背'})}});
   m.sort((a,b)=>a.time-b.time);S.mk.setMarkers(m);
 }
 const RGN=Object.fromEntries(VPR);
@@ -329,7 +358,7 @@ function vpLabel(){
 function drawVP(){
   if(S.vpl&&S.c)S.vpl.forEach(l=>S.c.removePriceLine(l));S.vpl=[];
   if(S.vpP)S.vpP.req();
-  if(!S.c||!show.vp||!vp)return;
+  if(!S.c||!on('vp')||!vp)return;
   const acc=css('--acc');
   [['VAH',vp.vah,2],['POC',vp.poc,0],['VAL',vp.val,2]].forEach(([n,p,s])=>S.vpl.push(S.c.createPriceLine({price:p,title:n,color:acc,lineWidth:1,lineStyle:s,axisLabelVisible:true})));
 }
@@ -339,7 +368,7 @@ function vpPrim(){
   let req=()=>{};
   const P={attached(p){req=p.requestUpdate},detached(){},updateAllViews(){},req:()=>req(),
     paneViews(){return [{zOrder:()=>'bottom',renderer:()=>({draw(t){
-      if(!show.vp||!vpCfg.hist||!vp||!S.c)return;
+      if(!on('vp')||!vpCfg.hist||!vp||!S.c)return;
       t.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{
         const mx=Math.max(...vp.v)||1,W=m.width*0.28,acc=css('--acc');
         for(let i=0;i<vp.v.length;i++){
@@ -405,16 +434,14 @@ function drPrim(){
           const xa=X(b.t0/1000+OFF),xe=b.t1?X(b.t1/1000+OFF):lx(ts,bars.length+1),yt=Y(top),yb=Y(bot);
           if(xa==null||xe==null||yt==null||yb==null)return;
           const w=Math.max(4,xe-xa);
-          x.globalAlpha=0.07;x.fillStyle=wn;x.fillRect(xa,yt,w,yb-yt);x.globalAlpha=1;x.strokeStyle=wn;x.lineWidth=1.5;x.strokeRect(xa,yt,w,yb-yt);
-          x.fillStyle=wn;x.fillText(`箱${bi+1} 顶 ${fp(top,0)}`,xa+3,yt-4);x.fillText(`底 ${fp(bot,0)}`,xa+3,yb+12);
-          if(!v)return;
-          const mx=Math.max(...v.v)||1,W=w*0.5;x.fillStyle=acc;
-          for(let i=0;i<v.v.length;i++){const y1=Y(v.lo+i*v.step),y2=Y(v.lo+(i+1)*v.step);if(y1==null||y2==null)continue;
-            x.globalAlpha=i===v.pi?0.8:(i>=v.L&&i<=v.H?0.35:0.15);x.fillRect(xa,Math.min(y1,y2),v.v[i]/mx*W,Math.max(1,Math.abs(y2-y1)-0.5))}
-          x.globalAlpha=1;x.strokeStyle=acc;x.textAlign='right';
           const xr=vpCfg.ext?Math.max(xa+w,m.width):xa+w; // 自动延伸到最右边
-          [['VAH',v.vah,[4,3]],['POC',v.poc,[]],['VAL',v.val,[4,3]]].forEach(([n,pv,dash])=>{const y=Y(pv);if(y==null)return;x.setLineDash(dash);x.beginPath();x.moveTo(xa,y);x.lineTo(xr,y);x.stroke();x.setLineDash([]);x.fillText(`箱${bi+1} ${n} ${fp(pv,0)}`,Math.min(xr,m.width)-3,y-3)});
-          if(vpCfg.ext&&xr>xa+w){x.strokeStyle=wn;x.globalAlpha=0.6;x.setLineDash([2,3]);[yt,yb].forEach(y=>{x.beginPath();x.moveTo(xa+w,y);x.lineTo(xr,y);x.stroke()});x.setLineDash([]);x.globalAlpha=1;x.strokeStyle=acc}
+          x.globalAlpha=0.10;x.fillStyle=acc;x.fillRect(xa,yt,xr-xa,yb-yt);x.globalAlpha=0.35;x.strokeStyle=acc;x.lineWidth=1;x.strokeRect(xa,yt,xr-xa,yb-yt);x.globalAlpha=1;
+          if(!v)return;
+          const mx=Math.max(...v.v)||1,W=Math.min(w*0.5,m.width*0.3),pk=css('--dn');
+          for(let i=0;i<v.v.length;i++){const y1=Y(v.lo+i*v.step),y2=Y(v.lo+(i+1)*v.step);if(y1==null||y2==null)continue;
+            const inV=i>=v.L&&i<=v.H;x.fillStyle=inV?acc:pk;x.globalAlpha=i===v.pi?0.7:(inV?0.3:0.22);x.fillRect(xa,Math.min(y1,y2),v.v[i]/mx*W,Math.max(1,Math.abs(y2-y1)-0.5))}
+          x.globalAlpha=1;x.lineWidth=2;x.textAlign='right';
+          [['VAH',v.vah,css('--vah')],['POC',v.poc,css('--poc')],['VAL',v.val,css('--val')]].forEach(([n,pv,co])=>{const y=Y(pv);if(y==null)return;x.strokeStyle=co;x.fillStyle=co;x.beginPath();x.moveTo(xa,y);x.lineTo(xr,y);x.stroke();x.fillText(fp(pv,0),Math.min(xr,m.width)-4,y-4)});
           x.textAlign='left';x.lineWidth=1.5;x.strokeStyle=wn;x.fillStyle=wn;
         });
         const all=pend?drw.concat([{k:pend.k,a:pend.a,b:pend.a,pv:1}]):drw;
@@ -441,7 +468,8 @@ const IC={
 const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 const MODES=[['','十字光标',''],['v','VP箱','点箱体一角，再点对角（点到最新K线右边 = 到现在）'],['h','横线','点一下放横线'],['t','趋势线','点起点，再点终点'],['r','矩形','点一角，再点对角'],['x','删除','点要删的线或箱']];
 function drUI(){
-  $('drw').innerHTML=MODES.map(([k,n],i)=>(i===1||i===5?'<span class="sep"></span>':'')+`<button type="button" data-md="${k}" aria-pressed="${mode===k}" aria-label="${n}" title="${n}">${svg(k)}</button>`).join('')+`<button type="button" id="dru" aria-label="撤销" title="撤销">${svg('u')}</button>`;
+  $('drw').innerHTML=MODES.slice(1).map(([k,n])=>`<button type="button" data-md="${k}" aria-pressed="${mode===k}">${svg(k)}<span>${n}</span></button>`).join('');
+  $('pen').setAttribute('aria-pressed',String(!$('drw').hidden));
   $('hint').textContent=mode?(pend?'再点一下完成':MODES.find(m=>m[0]===mode)[2]):'';
 }
 function dist(px,py,d){
@@ -470,9 +498,10 @@ function onTap(p){
   else{drw.push({k:pend.k,a:pend.a,b:pt});pend=null;saveD();mode=''}
   drUI();S.drP&&S.drP.req();
 }
+$('dru').addEventListener('click',()=>{drw.pop();saveD();S.drP&&S.drP.req()});
+$('pen').addEventListener('click',()=>{const d=$('drw');d.hidden=!d.hidden;if(d.hidden){mode='';pend=null}drUI();S.drP&&S.drP.req()});
 $('drw').addEventListener('click',e=>{
-  if(e.target.closest('#dru')){drw.pop();saveD()}
-  else{const b=e.target.closest('[data-md]');if(!b)return;mode=b.dataset.md===mode?'':b.dataset.md;pend=null}
+  {const b=e.target.closest('[data-md]');if(!b)return;mode=b.dataset.md===mode?'':b.dataset.md;pend=null}
   drUI();S.drP&&S.drP.req();
 });
 /* ---------- VP 箱 + 设置 ---------- */
@@ -516,7 +545,7 @@ $('vps').addEventListener('click',e=>{
   if(dl){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次删除';setTimeout(()=>{if(t.isConnected){t.dataset.sure='';t.textContent='删除'}},3000);return}
     boxes=boxes.filter(x=>x.id!==dl);saveB();vpsUI();drawVP();S.drP&&S.drP.req();return}
   if(t.id==='vpe'){c.ext=!c.ext;ls.set('bc_vp',c);vpsUI();S.drP&&S.drP.req();return}
-  if(t.id==='vpa'){show.vp=!show.vp;ls.set('bc_show2',show);ui();vpsUI();drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP();return}
+  if(t.id==='vpa'){show.vp=!show.vp;ls.set('bc_show2',show);lgUI();vpsUI();drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP();return}
   if(t.dataset.vr){c.rg=t.dataset.vr;if(c.rg==='cus'&&!c.start){c.start=f16(Date.now()-86400000*3)}}
   else if(t.dataset.vb)c.bins=+t.dataset.vb;
   else if(t.dataset.vv)c.va=+t.dataset.vv;
@@ -534,55 +563,97 @@ function draw(){
   chart=L.createChart(el,{autoSize:true,layout:{background:{type:'solid',color:'transparent'},textColor:ink,fontSize:11,panes:{separatorColor:ln}},
     grid:{vertLines:{color:ln},horzLines:{color:ln}},rightPriceScale:{borderColor:ln},
     timeScale:{borderColor:ln,timeVisible:tf!=='1d',secondsVisible:false,rightOffset:4},crosshair:{mode:0},localization:{locale:'zh-CN'}});
-  S={};
+  S={};chart.applyOptions({grid:{vertLines:{color:css('--grid')},horzLines:{color:css('--grid')}}});
   S.c=chart.addSeries(L.CandlestickSeries,{upColor:up,downColor:dn,borderVisible:false,wickUpColor:up,wickDownColor:dn,priceFormat:{type:'price',precision:1,minMove:0.1}},0);
   S.c.setData(bars.map(b=>({time:b.t/1000+OFF,open:b.o,high:b.h,low:b.l,close:b.c})));
   S.mk=L.createSeriesMarkers(S.c,[]);markers();
   S.vpP=vpPrim();S.c.attachPrimitive(S.vpP);S.drP=drPrim();S.c.attachPrimitive(S.drP);
   chart.subscribeClick(onTap);
   chart.timeScale().subscribeVisibleLogicalRangeChange(()=>{if(vpCfg.rg==='vis'){clearTimeout(visT);visT=setTimeout(vpVis,250)}});
+  const T=b=>b.t/1000+OFF,LN=(co,w,title)=>chart.addSeries(L.LineSeries,{color:co,lineWidth:w,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:title||''},0);
+  if(on('vol')){S.vol=chart.addSeries(L.HistogramSeries,{priceScaleId:'vol',priceLineVisible:false,lastValueVisible:true,priceFormat:{type:'volume'}},0);chart.priceScale('vol').applyOptions({scaleMargins:{top:0.8,bottom:0}});
+    S.vol.setData(bars.map(b=>({time:T(b),value:b.v,color:b.c>=b.o?'rgba(18,163,127,.45)':'rgba(224,72,72,.45)'})))}
+  if(on('ma')){S.ma={};[['a','#d4a017'],['b','#f08c00'],['c','#2f6bff'],['d','#e04848']].forEach(([q,co])=>{S.ma[q]=LN(co,q==='d'?2:1.5);S.ma[q].setData(ldat('ma'+q))})}
+  if(on('bb')){S.bb={};[['bbu','#4a90e2'],['bbm','#e07a5f'],['bbl','#4a90e2']].forEach(([q,co])=>{S.bb[q]=LN(co,1);S.bb[q].setData(ldat(q))})}
   let pane=1;
-  if(show.oi){S.oi=chart.addSeries(L.LineSeries,{color:acc,lineWidth:2,priceLineVisible:false,title:'OI',priceFormat:{type:'volume'}},pane++);
+  if(on('rsi')){S.rsi={};[['ru','#5b6be0',1],['rl','#5b6be0',1],['rb','#e04848',1],['rsi','#2e9e3a',2]].forEach(([q,co,w])=>{S.rsi[q]=chart.addSeries(L.LineSeries,{color:co,lineWidth:w,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'price',precision:1,minMove:0.1}},pane);S.rsi[q].setData(ldat(q))});pane++}
+  if(on('oi')){S.oi=chart.addSeries(L.LineSeries,{color:acc,lineWidth:2,priceLineVisible:false,title:'OI',priceFormat:{type:'volume'}},pane++);
     S.oi.setData(bars.map(b=>b.oi==null?{time:b.t/1000+OFF}:{time:b.t/1000+OFF,value:b.oi}))}
-  if(show.cvd){S.cvd=chart.addSeries(L.LineSeries,{color:wn,lineWidth:2,priceLineVisible:false,title:'CVD',priceFormat:{type:'volume'}},pane++);
+  if(on('cvd')){S.cvd=chart.addSeries(L.LineSeries,{color:wn,lineWidth:2,priceLineVisible:false,title:'CVD',priceFormat:{type:'volume'}},pane++);
     S.cvd.setData(bars.map(b=>({time:b.t/1000+OFF,value:b.cvd})))}
   const ln2=css('--line');
   const ref=(sr,vals)=>vals.forEach(v=>sr.createPriceLine({price:v,color:ln2,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
-  if(show.cmf){S.cmf=chart.addSeries(L.LineSeries,{color:'#9b7be0',lineWidth:2,priceLineVisible:false,title:'CMF',priceFormat:{type:'price',precision:3,minMove:0.001}},pane++);S.cmf.setData(ldat('cmf'));ref(S.cmf,[0,0.05,-0.05])}
-  if(show.mfi){S.mfi=chart.addSeries(L.LineSeries,{color:'#e07bb5',lineWidth:2,priceLineVisible:false,title:'MFI',priceFormat:{type:'price',precision:0,minMove:1}},pane++);S.mfi.setData(ldat('mfi'));ref(S.mfi,[20,50,80])}
-  if(show.conc){S.conc=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'筹码',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.conc.setData(hdat('conc'));ref(S.conc,[1,-1])}
-  if(show.woi){S.woi=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'巨鲸',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.woi.setData(hdat('woi'));ref(S.woi,[1,-1,2,-2])}
-  const ps=chart.panes(),np=pane-1;if(ps[0])ps[0].setStretchFactor(np===0?1:np===1?3.5:np===2?4.5:np===3?5:5.5);
+  if(on('cmf')){S.cmf=chart.addSeries(L.LineSeries,{color:'#9b7be0',lineWidth:2,priceLineVisible:false,title:'CMF',priceFormat:{type:'price',precision:3,minMove:0.001}},pane++);S.cmf.setData(ldat('cmf'));ref(S.cmf,[0,0.05,-0.05])}
+  if(on('mfi')){S.mfi=chart.addSeries(L.LineSeries,{color:'#e07bb5',lineWidth:2,priceLineVisible:false,title:'MFI',priceFormat:{type:'price',precision:0,minMove:1}},pane++);S.mfi.setData(ldat('mfi'));ref(S.mfi,[20,50,80])}
+  if(on('conc')){S.conc=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'筹码',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.conc.setData(hdat('conc'));ref(S.conc,[1,-1])}
+  if(on('woi')){S.woi=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'巨鲸',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.woi.setData(hdat('woi'));ref(S.woi,[1,-1,2,-2])}
+  const ps=chart.panes(),np=pane-1;if(ps[0])ps[0].setStretchFactor(np===0?1:np===1?4:np===2?5:np===3?5.5:6);
   for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(1);
   chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+4});
   chart.subscribeCrosshairMove(p=>{if(!p||p.time==null){hover=false;legend(bars.length-1);return}hover=true;const i=bars.findIndex(b=>b.t/1000+OFF===p.time);legend(i)});
   lastBarT=bars.length?bars[bars.length-1].t:0;
-  drawVP();legend(bars.length-1);head();if(vpCfg.rg==='vis')setTimeout(vpVis,50);
+  drawVP();legend(bars.length-1);head();lgUI();if(vpCfg.rg==='vis')setTimeout(vpVis,50);
 }
-const IND=[['sg','K线信号','刺 / 吞 / 影 箭头','#22b07d','K'],['dv','背离','价格 vs MFI / CMF','#e5534b','背'],['oi','OI','持仓量','#3b8beb','OI'],['cvd','CVD','主动买卖累计','#d9a13b','CV'],
-  ['cmf','CMF','20 根资金流','#9b7be0','CM'],['mfi','MFI','14 根资金流强弱','#e07bb5','MF'],['conc','筹码集中度','大户 vs 全体做多','#14a3a3','筹'],['woi','巨鲸警报','1 小时 OI 异动','#c76b2f','鲸'],['vp','自动 VP','固定区间参考','#5a6270','VP']];
+const IND=[['ma','均线','主图 · 4 条','#f08c00','MA'],['vol','成交量','主图底部','#12a37f','量'],['bb','布林带 BB','主图','#4a90e2','BB'],['rsi','RSI+Bands','副图','#2e9e3a','RSI'],
+  ['sg','K线信号','刺 / 吞 / 影 箭头','#22b07d','K'],['dv','背离','价格 vs MFI / CMF','#e5534b','背'],['oi','OI','持仓量','#3b8beb','OI'],['cvd','CVD','主动买卖累计','#d9a13b','CV'],
+  ['cmf','CMF','资金流','#9b7be0','CM'],['mfi','MFI','资金流强弱','#e07bb5','MF'],['conc','筹码集中度','大户 vs 全体做多','#14a3a3','筹'],['woi','巨鲸警报','1 小时 OI 异动','#c76b2f','鲸'],['vp','自动 VP','固定区间参考','#5a6270','VP']];
+const INM=Object.fromEntries(IND.map(x=>[x[0],x[1]]));
+const PLB={ma:[['a','均线 1'],['b','均线 2'],['c','均线 3'],['d','均线 4']],bb:[['n','长度'],['k','倍数']],rsi:[['n','RSI 长度'],['b','带长度'],['k','倍数']],mfi:[['n','长度']],cmf:[['n','长度']]};
+const ptxt=k=>k==='ma'?['a','b','c','d'].map(q=>par.ma[q]).join(' '):k==='bb'?`${par.bb.n} ${par.bb.k}`:k==='rsi'?`${par.rsi.n} ${par.rsi.b} ${par.rsi.k}`:k==='mfi'?par.mfi.n:k==='cmf'?par.cmf.n:k==='vp'?RGN[vpCfg.rg]:'';
+const EYE='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  EYEX='<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7c2 0 3.8.7 5.3 1.7M22 12s-4 7-10 7c-2 0-3.8-.7-5.3-1.7"/><path d="M4 20L20 4"/></svg>',
+  GEAR='<svg viewBox="0 0 24 24"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><circle cx="12" cy="12" r="3"/></svg>',
+  BIN='<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  UP='<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',DOWN='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+let lgOpen=ls.get('bc_lgopen',false);
+function lgUI(){
+  const ks=IND.map(x=>x[0]).filter(k=>show[k]);
+  $('ilist').innerHTML=lgOpen?ks.map(k=>`<div class="row${hid[k]?' off':''}" data-k="${k}"><span class="nm">${INM[k]}</span><span class="pa num">${esc(ptxt(k))}</span>`+
+    `<button type="button" data-a="eye" aria-label="${hid[k]?'显示':'隐藏'}">${hid[k]?EYEX:EYE}</button><button type="button" data-a="set" aria-label="设置">${GEAR}</button><button type="button" data-a="del" aria-label="移除">${BIN}</button></div>`).join(''):'';
+  $('lgt').innerHTML=(lgOpen?UP:DOWN)+`<span class="num">${ks.length}</span>`;$('lgt').setAttribute('aria-label',lgOpen?'收起指标列表':'展开指标列表');
+}
+$('lgt').addEventListener('click',()=>{lgOpen=!lgOpen;ls.set('bc_lgopen',lgOpen);lgUI()});
+function applyInd(k){if(k==='sg'||k==='dv'){markers();legend(bars.length-1)}else if(k==='vp'){drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP()}else draw();lgUI()}
+$('ilist').addEventListener('click',e=>{
+  const bt=e.target.closest('[data-a]');if(!bt)return;const k=bt.closest('[data-k]').dataset.k,a=bt.dataset.a;
+  if(a==='eye'){hid[k]=!hid[k];ls.set('bc_hid',hid);applyInd(k)}
+  else if(a==='del'){show[k]=false;hid[k]=false;ls.set('bc_show2',show);ls.set('bc_hid',hid);applyInd(k)}
+  else if(a==='set'){if(k==='vp')openSheet('vp');else openSheet('set:'+k)}
+});
 let sheetMode='';
-function openSheet(m){sheetMode=m;$('sheet').hidden=false;$('ind').hidden=m!=='fx';$('vps').hidden=m!=='vp';$('shT').textContent=m==='fx'?'指标':'VP 箱';if(m==='fx')indUI();else vpsUI()}
+function openSheet(m){sheetMode=m;$('sheet').hidden=false;$('ind').hidden=m==='vp';$('vps').hidden=m!=='vp';
+  $('shT').textContent=m==='fx'?'指标':m==='vp'?'VP 箱':m==='tf'?'周期':m==='more'?'更多':INM[m.slice(4)]+' 设置';
+  if(m==='vp')vpsUI();else if(m==='fx')indUI();else if(m==='tf')tfUI();else if(m==='more')moreUI();else setUI(m.slice(4))}
 function closeSheet(){sheetMode='';$('sheet').hidden=true}
 function indUI(){
-  $('ind').innerHTML=IND.map(([k,n,d,c,a])=>`<div class="it"><span class="ic" style="background:${c}">${a}</span><span class="t">${n}<small>${d}</small></span><button type="button" class="sw" role="switch" data-ly="${k}" aria-checked="${!!show[k]}" aria-label="${n}"></button></div>`).join('')+
-    `<button type="button" class="danger" id="drc">清除所有画线</button>`;
+  $('ind').innerHTML=IND.map(([k,n,d,c,a])=>`<div class="it"><span class="ic" style="background:${c}">${a}</span><span class="t">${n}<small>${d}</small></span><button type="button" class="sw" role="switch" data-ly="${k}" aria-checked="${!!show[k]}" aria-label="${n}"></button></div>`).join('');
 }
-function ui(){
-  $('tfs').innerHTML=TF.map(([k,n])=>`<button type="button" data-tf="${k}" aria-pressed="${k===tf}">${n}</button>`).join('');
+function tfUI(){$('ind').innerHTML=TF.map(([k,n])=>`<button type="button" class="it" data-tf="${k}" aria-pressed="${k===tf}"><span class="t">${n}</span>${k===tf?'✓':''}</button>`).join('')}
+function moreUI(){$('ind').innerHTML=`<button type="button" class="it" id="thm"><span class="t">${document.documentElement.dataset.theme==='dark'?'切换到浅色':'切换到深色'}</span></button><button type="button" class="danger" id="drc">清除所有画线</button>`}
+function setUI(k){
+  const L=PLB[k];
+  $('ind').innerHTML=L?L.map(([q,n])=>`<label class="fld"><span>${n}</span><input type="number" inputmode="decimal" data-q="${q}" value="${esc(par[k][q])}"></label>`).join('')+`<button type="button" class="pri" data-save="${k}">保存</button><button type="button" class="danger" data-reset="${k}">恢复默认</button>`
+    :`<p style="color:var(--muted);font-size:14px">这个指标没有可调的参数。</p>`;
 }
-$('tfs').addEventListener('click',e=>{const b=e.target.closest('[data-tf]');if(!b||b.dataset.tf===tf)return;tf=b.dataset.tf;ls.set('bc_tf',tf);ui();load()});
+const tfName=()=>TF.find(x=>x[0]===tf)[1];
+function ui(){$('tfb').innerHTML=`${tfName()} <svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M6 9l6 6 6-6"/></svg>`}
+$('tfb').addEventListener('click',()=>openSheet('tf'));
 $('fx').addEventListener('click',()=>openSheet('fx'));
 $('vpb').addEventListener('click',()=>openSheet('vp'));
+$('more').addEventListener('click',()=>openSheet('more'));
 $('shX').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
-$('thm').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';ls.set('bc_theme',r.dataset.theme);draw()});
 $('ind').addEventListener('click',e=>{
-  if(e.target.id==='drc'){const t=e.target;if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次：清除所有画线（VP 箱保留）';return}drw=[];saveD();S.drP&&S.drP.req();t.dataset.sure='';t.textContent='已清除';return}
-  const b=e.target.closest('[data-ly]');if(!b)return;const k=b.dataset.ly;show[k]=!show[k];ls.set('bc_show2',show);b.setAttribute('aria-checked',String(show[k]));
-  if(k==='sg'||k==='dv'){markers();legend(bars.length-1)}else if(k==='vp'){drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP()}else draw();
+  const t=e.target;
+  const tb=t.closest('[data-tf]');if(tb){closeSheet();if(tb.dataset.tf!==tf){tf=tb.dataset.tf;ls.set('bc_tf',tf);ui();load()}return}
+  if(t.closest('#thm')){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';ls.set('bc_theme2',r.dataset.theme);closeSheet();draw();return}
+  if(t.id==='drc'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次：清除所有画线（VP 箱保留）';return}drw=[];saveD();S.drP&&S.drP.req();t.dataset.sure='';t.textContent='已清除';return}
+  if(t.dataset.save){const k=t.dataset.save,o={};let ok=true;$('ind').querySelectorAll('[data-q]').forEach(x=>{const v=+x.value;if(!(v>0)||v>500)ok=false;o[x.dataset.q]=v});
+    if(!ok){t.textContent='数字要在 0 到 500 之间';return}par[k]=o;ls.set('bc_par',par);indAt(0);divAt();closeSheet();draw();return}
+  if(t.dataset.reset){const k=t.dataset.reset;par[k]=Object.assign({},PDEF[k]);ls.set('bc_par',par);indAt(0);divAt();closeSheet();draw();return}
+  const b=t.closest('[data-ly]');if(!b)return;const k=b.dataset.ly;show[k]=!show[k];if(show[k])hid[k]=false;ls.set('bc_show2',show);ls.set('bc_hid',hid);b.setAttribute('aria-checked',String(show[k]));applyInd(k);
 });
-document.documentElement.dataset.theme=ls.get('bc_theme','dark');
+document.documentElement.dataset.theme=ls.get('bc_theme2','light');
 ui();drUI();load();loadVP();load24();
 vpTimer=setInterval(()=>{if(show.vp&&vpCfg.rg!=='vis')loadVP();calcBoxes(true)},60000);calcBoxes(false);setInterval(load24,60000);setInterval(loadWhale,5*60000);
 window.__bc={boxes:()=>boxes,boxVP:()=>boxVP,bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
