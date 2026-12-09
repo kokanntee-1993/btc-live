@@ -759,7 +759,7 @@ function rdRender(){
   let h=`<div class="cst">${['方向','关键位','证据','K线信号'].map((n,i)=>`<span class="${r.on[i]?'on':''}">${r.on[i]?'✓':'·'} ${n}</span>`).join('')}</div>`;
   h+=`<div class="rsub">${r.src?r.src+' · ':''}${r.sub||''}</div>`;
   h+=RTF.map(([k,n])=>{const t=RD[k];if(!t)return `<div class="rrow"><span class="t">${n}</span><span class="a">…</span><span></span><span></span></div>`;const f=rFlow(t),b=rUsed(t)?rBias(t):0,g=t.sg&&RSG[t.sg];
-    return `<div class="rrow${k===tf?' cur':''}"><span class="t">${n}</span><span class="a">价${rArr(t,'p')} OI${rArr(t,'o')} CVD${rArr(t,'c')}</span><span class="n">${f?f.n:'—'}${g?`<span class="sgt ${g[1]>0?'u':'d'}">${g[0].slice(-2)}</span>`:''}</span><span class="bd ${b>0?'u':b<0?'d':''}"></span></div>`}).join('');
+    return `<div class="rrow${k===tf?' cur':''}"><span class="t">${n}</span><span class="a">价${rArr(t,'p')} OI${rArr(t,'o')} CVD${rArr(t,'c')}</span><span class="n">${f?f.n:'—'}${g?`<span class="sgt ${g[1]>0?'u':'d'}">${g[0].includes('刺')?'刺':g[0].includes('吞')?'吞':'影'}${g[1]>0?'↑':'↓'}</span>`:''}</span><span class="bd ${b>0?'u':b<0?'d':''}"></span></div>`}).join('');
   h+=`<div class="rnote">规则同「交易判断」：大方向看日线+4小时，关键位=你的 VP 箱（±0.5%），证据看 OI/CVD/量价。${rdT?'更新 '+new Date(rdT+OFF*1000).toISOString().slice(11,16):''}</div>`;
   P.innerHTML=h;
 }
