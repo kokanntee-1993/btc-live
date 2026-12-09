@@ -83,17 +83,40 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 .vps .bx{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px}
 .vps input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:2px 6px;flex:1}
 @media (prefers-reduced-motion:reduce){.sw::after{transition:none}}
+#rd{display:flex;align-items:center;gap:8px;margin:4px 0 0;padding:5px 8px;border-radius:8px;background:var(--panel);border:1px solid var(--line);width:100%;text-align:left;min-height:34px}
+#rd .vd{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+#rd.u .vd{background:var(--up)}#rd.d .vd{background:var(--dn)}
+#rd .vt{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rd.u .vt{color:var(--up)}#rd.d .vt{color:var(--dn)}
+#rd .ch{margin-left:auto;display:flex;gap:6px;font-size:12px;color:var(--ink2);white-space:nowrap}
+#rd .ch b{font-weight:800}
+.ar.u{color:var(--up)}.ar.d{color:var(--dn)}.ar.f{color:var(--muted)}
+#rdp{position:absolute;left:8px;right:8px;top:2px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:10px;display:none;flex-direction:column;gap:8px;max-height:calc(100% - 10px);overflow:auto}
+#rdp.on{display:flex}
+.cst{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.cst span{font-size:12px;text-align:center;border-radius:6px;padding:4px 0;background:var(--bg);color:var(--muted);white-space:nowrap}
+.cst span.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:700}
+.rsub{font-size:13px;color:var(--ink2)}
+.rrow{display:grid;grid-template-columns:3.2em auto minmax(0,1fr) 1.2em;gap:6px;align-items:center;font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+.rrow.cur{background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:6px}
+.rrow .t{color:var(--muted)}.rrow .a{white-space:nowrap;font-size:12px}.rrow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .sgt{font-size:11px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:4px}
+.rrow .sgt.u{background:color-mix(in srgb,var(--up) 15%,transparent)}.rrow .sgt.d{background:color-mix(in srgb,var(--dn) 15%,transparent)}
+.bd{width:9px;height:9px;border-radius:50%;background:var(--muted);justify-self:center}.bd.u{background:var(--up)}.bd.d{background:var(--dn)}
+.rnote{font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="r1"><span class="coin">₿</span><span class="sym">BTCUSDT 永续</span><span class="dot" id="dot" title="连接状态"></span><span id="stx"></span></div>
   <div class="r2 num"><span id="px">—</span> <span id="chg"></span></div>
+  <button type="button" id="rd" aria-expanded="false"><span class="vd"></span><span class="vt">读盘中…</span><span class="ch" id="rdc"></span><svg viewBox="0 0 24 24" style="width:16px;height:16px;flex:none"><path d="M6 9l6 6 6-6"/></svg></button>
 </header>
 <div id="wrap">
   <div id="chart"><div class="msg" id="cmsg">载入图表…</div></div>
   <div class="lg"><div id="ohlc" class="num"></div><div id="ilist" style="display:flex;flex-direction:column;gap:1px;align-items:flex-start"></div><button type="button" class="lgt" id="lgt"></button></div>
   <div class="hint" id="hint"></div>
+  <div id="rdp" aria-live="polite"></div>
   <div class="dtools" id="drw" hidden aria-label="画线工具"></div>
 </div>
 <footer class="bot">
@@ -134,15 +157,15 @@ let bars=[], oiPts=[], vp=null, chart=null, S={}, ws=null, wsTry=0, gen=0, lastM
 /* ---------- 计算 ---------- */
 // 信号：只看已收盘K线。刺破前低收回 / 吞没 / 长影（按第2课的形状，参数见下）
 const LOOK=20; // 刺破：看前 20 根的最高/最低
-function signal(i){
-  const b=bars[i],p=bars[i-1];if(!p||i<LOOK+1)return '';
+function signal(i,B){B=B||bars;
+  const b=B[i],p=B[i-1];if(!p||i<LOOK+1)return '';
   let lo=Infinity,hi=-Infinity,rs=0;
-  for(let j=i-LOOK;j<i;j++){lo=Math.min(lo,bars[j].l);hi=Math.max(hi,bars[j].h)}
-  for(let j=Math.max(0,i-20);j<i;j++)rs+=bars[j].h-bars[j].l;
+  for(let j=i-LOOK;j<i;j++){lo=Math.min(lo,B[j].l);hi=Math.max(hi,B[j].h)}
+  for(let j=Math.max(0,i-20);j<i;j++)rs+=B[j].h-B[j].l;
   const avg=rs/Math.min(20,i),rg=b.h-b.l,body=Math.abs(b.c-b.o);
   if(b.l<lo&&b.c>lo)return 'sweepU';
   if(b.h>hi&&b.c<hi)return 'sweepD';
-  const pb=Math.abs(p.c-p.o);let ab=0;for(let j=Math.max(0,i-20);j<i;j++)ab+=Math.abs(bars[j].c-bars[j].o);ab/=Math.min(20,i);
+  const pb=Math.abs(p.c-p.o);let ab=0;for(let j=Math.max(0,i-20);j<i;j++)ab+=Math.abs(B[j].c-B[j].o);ab/=Math.min(20,i);
   const big=body>=ab*1.2; // 吞没：实体要比最近 20 根平均大 20%
   if(p.c<p.o&&b.c>b.o&&b.c>=p.o&&b.o<=p.c&&body>pb&&big)return 'engU';
   if(p.c>p.o&&b.c<b.o&&b.c<=p.o&&b.o>=p.c&&body>pb&&big)return 'engD';
@@ -645,7 +668,7 @@ $('shX').addEventListener('click',closeSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 $('ind').addEventListener('click',e=>{
   const t=e.target;
-  const tb=t.closest('[data-tf]');if(tb){closeSheet();if(tb.dataset.tf!==tf){tf=tb.dataset.tf;ls.set('bc_tf',tf);ui();load()}return}
+  const tb=t.closest('[data-tf]');if(tb){closeSheet();if(tb.dataset.tf!==tf){tf=tb.dataset.tf;ls.set('bc_tf',tf);ui();load();rdRender()}return}
   if(t.closest('#thm')){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';ls.set('bc_theme2',r.dataset.theme);closeSheet();draw();return}
   if(t.id==='drc'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次：清除所有画线（VP 箱保留）';return}drw=[];saveD();S.drP&&S.drP.req();t.dataset.sure='';t.textContent='已清除';return}
   if(t.dataset.save){const k=t.dataset.save,o={};let ok=true;$('ind').querySelectorAll('[data-q]').forEach(x=>{const v=+x.value;if(!(v>0)||v>500)ok=false;o[x.dataset.q]=v});
@@ -656,7 +679,109 @@ $('ind').addEventListener('click',e=>{
 document.documentElement.dataset.theme=ls.get('bc_theme2','light');
 ui();drUI();load();loadVP();load24();
 vpTimer=setInterval(()=>{if(show.vp&&vpCfg.rg!=='vis')loadVP();calcBoxes(true)},60000);calcBoxes(false);setInterval(load24,60000);setInterval(loadWhale,5*60000);
-window.__bc={boxes:()=>boxes,boxVP:()=>boxVP,bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
+
+/* ---------- 读盘条（阶段3）：照「交易判断」的规则，每分钟读一次各周期 ---------- */
+const RTF=[['1d','日线','1d'],['4h','4小时','4h'],['1h','1小时','1h'],['15m','15分','15m'],['5m','5分','5m'],['1m','1分','']];
+const RS12={uuu:['新多进攻',1],uud:['新空被吸收',1],udu:['空头回补',0],udd:['信号混杂',0],fuu:['新多推不动',-1],fud:['新空打不下',1],fdu:['空头离场',0],fdd:['多头离场',0],dud:['新空进攻',-1],duu:['抄底多被套',-1],ddd:['多杀多',0],ddu:['信号混杂',0]};
+const RCV={uu:['同步上涨',1],ud:['卖盘被吸收',1],fu:['主动买推不动',-1],fd:['主动卖打不下',1],du:['买盘被吸收',-1],dd:['同步下跌',-1]};
+const ROQ={uu:['新仓推涨',1],ud:['空头平仓推涨',0],fu:['杠杆在堆积',0],fd:['去杠杆',0],du:['新仓推跌',-1],dd:['多头平仓推跌',0]};
+const RSG={sweepU:['刺破前低收回',1],engU:['看涨吞没',1],wickU:['长下影',1],sweepD:['刺破前高收回',-1],engD:['看跌吞没',-1],wickD:['长上影',-1]};
+const RAR={u:'↑',f:'→',d:'↓'};
+let RD={},rdT=0,rdBusy=false;
+// 方向：最近 10 根的净变化，小于这段振幅的一半算"平"（和电脑那套对过）
+const dir3=x=>{const w=x.slice(-11).filter(v=>v!=null&&isFinite(v));if(w.length<4)return '';const net=w[w.length-1]-w[0],rg=Math.max(...w)-Math.min(...w);return !rg||Math.abs(net)<rg*0.5?'f':net>0?'u':'d'};
+const piv=(B,k,hi)=>{const r=[];for(let i=2;i<B.length-2;i++){const v=B[i][k];let ok=true;for(let j=i-2;j<=i+2;j++)if(j!==i&&(hi?B[j][k]>v:B[j][k]<v))ok=false;if(ok)r.push(i)}return r};
+function rdOne(B,oi){
+  const n=B.length,C=B.map(b=>b.c);let cv=0;const CV=B.map(b=>cv+=b.dl);
+  const t={p:dir3(C),c:dir3(CV),o:oi&&oi.length?dir3(oi):'',st:'',cmf:null,mfi:null,dv:'',sg:''};
+  const H=piv(B,'h',1),L=piv(B,'l',0);
+  if(H.length>=2&&L.length>=2){const hh=B[H[H.length-1]].h>B[H[H.length-2]].h,hl=B[L[L.length-1]].l>B[L[L.length-2]].l;t.st=hh&&hl?'up':!hh&&!hl?'dn':'rng'}
+  const cmf=[],mfi=[];
+  for(let i=0;i<n;i++){
+    if(i>=19){let mv=0,vv=0;for(let j=i-19;j<=i;j++){const a=B[j],r=a.h-a.l;mv+=r>0?((a.c-a.l)-(a.h-a.c))/r*a.v:0;vv+=a.v}cmf[i]=vv?mv/vv:0}
+    if(i>=14){let ps=0,ng=0;for(let j=i-13;j<=i;j++){const tp=(B[j].h+B[j].l+B[j].c)/3,pp=(B[j-1].h+B[j-1].l+B[j-1].c)/3;if(tp>pp)ps+=tp*B[j].v;else if(tp<pp)ng+=tp*B[j].v}mfi[i]=ng?100-100/(1+ps/ng):100}
+  }
+  t.cmf=cmf[n-1]??null;t.mfi=mfi[n-1]??null;
+  const lo=L.filter(i=>i>=n-40),hi=H.filter(i=>i>=n-40);
+  if(lo.length>=2){const a=lo[lo.length-2],b=lo[lo.length-1];if(B[b].l<B[a].l&&((mfi[b]!=null&&mfi[a]!=null&&mfi[b]>mfi[a])||(cmf[b]!=null&&cmf[a]!=null&&cmf[b]>cmf[a])))t.dv='bull'}
+  if(!t.dv&&hi.length>=2){const a=hi[hi.length-2],b=hi[hi.length-1];if(B[b].h>B[a].h&&((mfi[b]!=null&&mfi[a]!=null&&mfi[b]<mfi[a])||(cmf[b]!=null&&cmf[a]!=null&&cmf[b]<cmf[a])))t.dv='bear'}
+  for(const i of [n-2,n-3]){const g=signal(i,B);if(g){t.sg=g;t.sgT=B[i].t;break}}
+  return t;
+}
+function rFlow(t){
+  if(!t||!t.p||!t.o||!t.c)return null;
+  if(t.o!=='f'&&t.c!=='f'){const r=RS12[t.p+t.o+t.c];return r&&{n:r[0],b:r[1]}}
+  if(t.o==='f'&&t.c==='f')return {n:'资金面没信号',b:0};
+  const r=t.o==='f'?RCV[t.p+t.c]:ROQ[t.p+t.o];return r&&{n:r[0],b:r[1]};
+}
+const rUsed=t=>!!t&&(!!(t.p&&t.o&&t.c)||!!t.st);
+function rBias(t){const sv=t.st==='up'?1:t.st==='dn'?-1:0,f=rFlow(t);return Math.sign(sv+(f?f.b:0))}
+function rVotes(t,dir){
+  const f=x=>dir>0?x:(x==='u'?'d':x==='d'?'u':x),P=f(t.p),O=t.o,C=f(t.c),L=dir>0,r={oi:0,cvd:0,vp:0};
+  if(O&&O!=='f'&&((P==='d'&&O==='d')||(O==='u'&&C==='d'&&(P==='f'||P==='u'))||(P==='u'&&O==='u'&&C==='u')))r.oi=1;
+  if(t.c&&t.c!=='f'&&(P==='u'||(P==='f'&&C==='d')))r.cvd=1;
+  if((t.cmf!=null&&t.cmf*dir>0.05)||t.dv===(L?'bull':'bear')||(t.st==='rng'&&t.mfi!=null&&(L?t.mfi<20:t.mfi>80)))r.vp=1;
+  return r;
+}
+function rLevels(){
+  const lv=[];
+  boxes.forEach(b=>{const v=boxVP[b.id],t=bTop(b),o=bBot(b);if(t!=null)lv.push(['箱顶',t]);if(o!=null)lv.push(['箱底',o]);if(v){lv.push(['VAH',v.vah],['POC',v.poc],['VAL',v.val])}});
+  if(show.vp&&vp)lv.push(['VAH',vp.vah],['POC',vp.poc],['VAL',vp.val]);
+  return lv.filter(x=>x[1]!=null&&isFinite(x[1]));
+}
+function rAnalyze(){
+  const T=RD,o={v:'读盘中…',c:'',sub:'',on:[0,0,0,0],score:null};
+  const d=T['1d'],h=T['4h'],bd=rUsed(d)?rBias(d):null,bh=rUsed(h)?rBias(h):null,ar=b=>b>0?'↑':b<0?'↓':'—';
+  if(bd==null&&bh==null)return o;
+  let bg,why='';
+  if(bd!=null&&bh!=null){o.src=`日线 ${ar(bd)} · 4小时 ${ar(bh)}`;if(bd&&bh&&bd!==bh){bg=0;why='日线和 4 小时方向相反'}else{bg=bd||bh;if(!bg)why='日线和 4 小时都没方向'}}
+  else{bg=bd!=null?bd:bh;o.src=(bd!=null?'日线 ':'4小时 ')+ar(bg);if(!bg)why='大周期没方向'}
+  const px=lastPx,lv=rLevels(),near=px?lv.filter(x=>Math.abs(x[1]-px)/px*100<=0.5):[];
+  o.near=near;o.on[1]=near.length>0;
+  if(!bg){o.v='观望';o.sub=why+'，规则是不做。';return o}
+  o.on[0]=1;const Lg=bg>0;o.c=Lg?'u':'d';
+  const order=['1d','4h','1h','15m','5m'],tg=order.map(k=>[k,T[k]]).find(([k,t])=>t&&t.sg&&RSG[t.sg][1]===bg);
+  const ev=['4h','1h'].map(k=>T[k]?rVotes(T[k],bg):null).filter(Boolean).map(v=>v.oi+v.cvd+v.vp);
+  if(ev.length&&Math.max(...ev)>=2)o.on[2]=1;
+  if(!tg){o.v=Lg?'偏多 · 等看涨信号':'偏空 · 等看跌信号';o.sub=(near.length?'在关键位（'+near.map(x=>x[0]).join('、')+'），':'还没到关键位，')+'等'+(Lg?'刺破前低收回 / 看涨吞没 / 长下影。':'刺破前高收回 / 看跌吞没 / 长上影。');return o}
+  o.on[3]=1;const nm=RTF.find(x=>x[0]===tg[0])[1],vt=rVotes(tg[1],bg);o.score=vt.oi+vt.cvd+vt.vp;o.trig=tg[0];
+  if(!near.length){o.v='信号不在关键位';o.c='';o.sub=`${nm}有${RSG[tg[1].sg][0]}，但不在箱顶/箱底/VAH/POC/VAL 附近。`;return o}
+  if(o.score>=2){o.v=Lg?'可以做多':'可以做空';o.sub=`${nm} · ${RSG[tg[1].sg][0]} · 证据 ${o.score}/3。止损放信号K线${Lg?'最低价下方':'最高价上方'}。`}
+  else{o.v='证据不够';o.c='';o.sub=`${nm}有${RSG[tg[1].sg][0]}，证据 ${o.score}/3，规则要 2 分以上。`}
+  return o;
+}
+const rArr=(t,k)=>`<b class="ar ${t&&t[k]||''}">${t&&t[k]?RAR[t[k]]:'·'}</b>`;
+function rdRender(){
+  const r=rAnalyze(),el=$('rd'),cur=RD[tf];
+  el.className=r.c;el.querySelector('.vt').textContent=r.v+(r.score!=null?` ${r.score}/3`:'');
+  $('rdc').innerHTML=cur?`<span>价${rArr(cur,'p')}</span><span>OI${rArr(cur,'o')}</span><span>CVD${rArr(cur,'c')}</span>`:'';
+  const P=$('rdp');if(!P.classList.contains('on'))return;
+  let h=`<div class="cst">${['方向','关键位','证据','K线信号'].map((n,i)=>`<span class="${r.on[i]?'on':''}">${r.on[i]?'✓':'·'} ${n}</span>`).join('')}</div>`;
+  h+=`<div class="rsub">${r.src?r.src+' · ':''}${r.sub||''}</div>`;
+  h+=RTF.map(([k,n])=>{const t=RD[k];if(!t)return `<div class="rrow"><span class="t">${n}</span><span class="a">…</span><span></span><span></span></div>`;const f=rFlow(t),b=rUsed(t)?rBias(t):0,g=t.sg&&RSG[t.sg];
+    return `<div class="rrow${k===tf?' cur':''}"><span class="t">${n}</span><span class="a">价${rArr(t,'p')} OI${rArr(t,'o')} CVD${rArr(t,'c')}</span><span class="n">${f?f.n:'—'}${g?`<span class="sgt ${g[1]>0?'u':'d'}">${g[0].slice(-2)}</span>`:''}</span><span class="bd ${b>0?'u':b<0?'d':''}"></span></div>`}).join('');
+  h+=`<div class="rnote">规则同「交易判断」：大方向看日线+4小时，关键位=你的 VP 箱（±0.5%），证据看 OI/CVD/量价。${rdT?'更新 '+new Date(rdT+OFF*1000).toISOString().slice(11,16):''}</div>`;
+  P.innerHTML=h;
+}
+async function rdLoad(){
+  if(rdBusy)return;rdBusy=true;
+  try{
+    await Promise.all(RTF.map(async([k,n,op])=>{
+      try{
+        const kl=await fetch(`${API}/fapi/v1/klines?symbol=${SYM}&interval=${k}&limit=80`).then(r=>r.json());
+        let oi=null;if(op){const oh=await fetch(`${API}/futures/data/openInterestHist?symbol=${SYM}&period=${op}&limit=30`).then(r=>r.json()).catch(()=>null);if(Array.isArray(oh))oi=oh.map(x=>+x.sumOpenInterest)}
+        if(Array.isArray(kl)&&kl.length>30)RD[k]=rdOne(kl.map(parseK),oi);
+      }catch(e){}
+    }));
+    rdT=Date.now();
+  }finally{rdBusy=false}
+  rdRender();
+}
+$('rd').addEventListener('click',()=>{const P=$('rdp'),o=!P.classList.contains('on');P.classList.toggle('on',o);$('rd').setAttribute('aria-expanded',String(o));rdRender()});
+$('rdp').addEventListener('click',()=>{$('rdp').classList.remove('on');$('rd').setAttribute('aria-expanded','false')});
+rdLoad();setInterval(rdLoad,60000);setInterval(rdRender,10000);
+
+window.__bc={rd:()=>RD,ra:()=>rAnalyze(),boxes:()=>boxes,boxVP:()=>boxVP,bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
 }
 </script>
 </body>
