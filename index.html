@@ -40,7 +40,7 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 #chart{flex:1;position:relative}
 #chart .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;text-align:center}
 .tg{display:flex;gap:4px;padding:6px 8px;flex-wrap:wrap;align-items:center}
-.tg button{flex:1 1 auto;font-size:13px;padding:0 8px;min-height:36px}
+.tg button{flex:1 1 auto;font-size:12.5px;padding:0 6px;min-height:32px}
 .vp{font-size:12px;color:var(--ink2);padding:0 12px 6px;display:flex;gap:12px;flex-wrap:wrap}
 .vp span b{color:var(--acc);font-weight:600}
 .vp button{border:0;background:none;color:var(--acc);font-size:12px;font-weight:600;padding:0;min-height:24px}
@@ -81,10 +81,10 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 const API='https://fapi.binance.com', WS='wss://fstream.binance.com/market/stream?streams=';
 const SYM='BTCUSDT', sym='btcusdt', OFF=8*3600; // 显示马来西亚/新加坡时间
 const TF=[['1d','日线','1d'],['4h','4小时','4h'],['1h','1小时','1h'],['15m','15分','15m'],['5m','5分','5m'],['1m','1分','5m']]; // [K线周期, 名字, OI周期]
-const LAY=[['vp','自动VP'],['sg','K线信号'],['oi','OI'],['cvd','CVD']];
+const LAY=[['sg','K线信号'],['dv','背离'],['oi','OI'],['cvd','CVD'],['cmf','CMF'],['mfi','MFI'],['conc','筹码'],['woi','巨鲸'],['vp','自动VP']];
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let tf=ls.get('bc_tf','1h'), show=Object.assign({vp:false,sg:true,oi:true,cvd:true},(o=>{delete o.vp;return o})(ls.get('bc_show',{})),ls.get('bc_show2',{}));
+let tf=ls.get('bc_tf','1h'), show=Object.assign({vp:false,sg:true,dv:true,oi:true,cvd:true,cmf:false,mfi:false,conc:false,woi:false},(o=>{delete o.vp;return o})(ls.get('bc_show',{})),ls.get('bc_show2',{}));
 if(!TF.some(x=>x[0]===tf))tf='1h';
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fp=(n,d=1)=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -92,7 +92,7 @@ const fk=n=>n==null||!isFinite(n)?'—':(Math.abs(n)>=1000?(n/1000).toFixed(1)+'
 
 /* ---------- 状态 ---------- */
 const VPR=[['day','今天'],['24h','24小时'],['7d','7天'],['30d','30天'],['vis','看到的范围'],['cus','自定义']];
-let vpCfg=Object.assign({rg:'7d',bins:120,va:70,hist:true,start:''},ls.get('bc_vp',{}));
+let vpCfg=Object.assign({rg:'7d',bins:120,va:70,hist:true,start:'',ext:true},ls.get('bc_vp',{}));
 const TFS={'1d':86400,'4h':14400,'1h':3600,'15m':900,'5m':300,'1m':60};
 let bars=[], oiPts=[], vp=null, chart=null, S={}, ws=null, wsTry=0, gen=0, lastMsg=0, oiTimer=null, vpTimer=null, open24=null;
 
@@ -128,6 +128,51 @@ function calcVP(k,N0,VA){
   const mid=i=>lo+(i+0.5)*step;
   return {poc:mid(poc),vah:lo+(H+1)*step,val:lo+L*step,lo,step,v,L,H,pi:poc,t0:k[0].t,t1:k[k.length-1].t};
 }
+/* ---------- 第 2 阶段指标 ---------- */
+const MFN=14,CMN=20,PV=3;
+function indAt(from){ // MFI(14)、CMF(20)，from 之后重算
+  for(let i=Math.max(0,from);i<bars.length;i++){
+    const b=bars[i];
+    if(i>=MFN){let ps=0,ng=0;for(let j=i-MFN+1;j<=i;j++){const a=bars[j],z=bars[j-1],tp=(a.h+a.l+a.c)/3,tz=(z.h+z.l+z.c)/3;if(tp>tz)ps+=tp*a.v;else if(tp<tz)ng+=tp*a.v}b.mfi=ng===0?100:100-100/(1+ps/ng)}else b.mfi=null;
+    if(i>=CMN-1){let mv=0,vv=0;for(let j=i-CMN+1;j<=i;j++){const a=bars[j],r=a.h-a.l;mv+=r>0?((a.c-a.l)-(a.h-a.c))/r*a.v:0;vv+=a.v}b.cmf=vv?mv/vv:0}else b.cmf=null;
+  }
+}
+function divAt(){ // 背离：最近两个波段低点/高点，价格创新低但 MFI 或 CMF 抬高 = 底背离
+  bars.forEach(b=>b.dv='');
+  const n=bars.length-1-PV,lows=[],highs=[];
+  for(let i=PV;i<=n;i++){
+    let lo=true,hi=true;for(let k=1;k<=PV;k++){if(bars[i-k].l<=bars[i].l||bars[i+k].l<bars[i].l)lo=false;if(bars[i-k].h>=bars[i].h||bars[i+k].h>bars[i].h)hi=false}
+    if(lo){const j=lows[lows.length-1];if(j!=null&&i-j<=40){const a=bars[j],b=bars[i];if(b.l<a.l&&((b.mfi!=null&&a.mfi!=null&&b.mfi>a.mfi)||(b.cmf!=null&&a.cmf!=null&&b.cmf>a.cmf)))b.dv='bull'}lows.push(i)}
+    if(hi){const j=highs[highs.length-1];if(j!=null&&i-j<=40){const a=bars[j],b=bars[i];if(b.h>a.h&&((b.mfi!=null&&a.mfi!=null&&b.mfi<a.mfi)||(b.cmf!=null&&a.cmf!=null&&b.cmf<a.cmf)))b.dv=b.dv||'bear'}highs.push(i)}
+  }
+}
+// 筹码集中度：币安大户（按仓位）做多占比 − 全体账户做多占比，换算成相对平常的分数（±1 明显、±2 强烈）
+let lsTop=[],lsAll=[];
+function stepAt(arr,t){let lo=0,hi=arr.length-1,r=null;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m].t<=t+300000){r=arr[m];lo=m+1}else hi=m-1}return r}
+function whaleAt(){
+  const d=[];bars.forEach(b=>{const a=stepAt(lsTop,b.t),c=stepAt(lsAll,b.t);b.tl=a?a.v:null;b.al=c?c.v:null;b.cd=a&&c?a.v-c.v:null;if(b.cd!=null)d.push(b.cd)});
+  const mu=d.reduce((x,y)=>x+y,0)/(d.length||1),sd=Math.sqrt(d.reduce((x,y)=>x+(y-mu)**2,0)/(d.length||1))||1;
+  bars.forEach(b=>{b.conc=b.cd==null?null:Math.max(-3,Math.min(3,(b.cd-mu)/sd))});
+  woiAt();
+}
+// 巨鲸警报：最近约 1 小时 OI 变化 ÷ 平常的变化幅度（中位数），带正负号
+function woiAt(){
+  const k=Math.max(1,Math.round(3600/TFS[tf])),ch=[];
+  bars.forEach((b,i)=>{const a=bars[i-k];b.oc=a&&a.oi&&b.oi?(b.oi-a.oi)/a.oi*100:null;if(b.oc!=null)ch.push(Math.abs(b.oc))});
+  const so=ch.slice(-300).sort((x,y)=>x-y),typ=so.length?so[so.length>>1]||0.01:0.01;woiTyp=typ;
+  bars.forEach(b=>{b.woi=b.oc==null?null:Math.max(-4,Math.min(4,b.oc/typ))});
+}
+let woiTyp=0;
+async function loadWhale(){
+  const oiP=TF.find(x=>x[0]===tf)[2],g=gen;
+  try{const [a,c]=await Promise.all([getJ(`${API}/futures/data/topLongShortPositionRatio?symbol=${SYM}&period=${oiP}&limit=500`),getJ(`${API}/futures/data/globalLongShortAccountRatio?symbol=${SYM}&period=${oiP}&limit=500`)]);
+    if(g!==gen)return;
+    lsTop=a.map(o=>({t:+o.timestamp,v:+o.longAccount*100})).sort((x,y)=>x.t-y.t);lsAll=c.map(o=>({t:+o.timestamp,v:+o.longAccount*100})).sort((x,y)=>x.t-y.t);
+    whaleAt();if(S.conc)S.conc.setData(hdat('conc'));if(S.woi)S.woi.setData(hdat('woi'));if(!hover)legend(bars.length-1);
+  }catch(e){}
+}
+const hdat=k=>{const up=css('--up'),dn=css('--dn');return bars.map(b=>b[k]==null?{time:b.t/1000+OFF}:{time:b.t/1000+OFF,value:b[k],color:b[k]>=0?up:dn})};
+const ldat=k=>bars.map(b=>b[k]==null?{time:b.t/1000+OFF}:{time:b.t/1000+OFF,value:b[k]});
 function cvdAt(){let c=0;bars.forEach(b=>{c+=b.dl;b.cvd=c})}
 function oiFor(t){ // 找这根K线开始时或之前最近的 OI
   let lo=0,hi=oiPts.length-1,r=null;
@@ -146,8 +191,8 @@ async function load(){
     if(g!==gen)return;
     bars=kl.map(parseK);bars[bars.length-1].x=false;
     oiPts=oh.map(o=>({t:+o.timestamp,v:+o.sumOpenInterest})).sort((a,b)=>a.t-b.t);
-    cvdAt();bars.forEach((b,i)=>{b.oi=oiFor(b.t);b.sg=b.x?signal(i):''});
-    draw();connect();pollOI();
+    cvdAt();bars.forEach((b,i)=>{b.oi=oiFor(b.t);b.sg=b.x?signal(i):''});indAt(0);divAt();whaleAt();
+    draw();connect();pollOI();loadWhale();
   }catch(e){if(g===gen)msg('读不到币安数据（'+e.message+'）。5 秒后重试。');setTimeout(()=>{if(g===gen)load()},5000)}
 }
 let vpGen=0;
@@ -191,11 +236,12 @@ function connect(){
     if(d.e==='kline'){
       const K=d.k,t=K.t;let b=bars[bars.length-1];
       const nb={t,o:+K.o,h:+K.h,l:+K.l,c:+K.c,v:+K.v,dl:2*(+K.V)-(+K.v),x:K.x};
-      if(b&&t===b.t){Object.assign(b,nb,{oi:b.oi})}
+      if(b&&t===b.t){Object.assign(b,nb,{oi:b.oi,tl:b.tl,al:b.al,cd:b.cd,conc:b.conc})}
       else if(!b||t>b.t){if(b){b.x=true;b.sg=signal(bars.length-1)}nb.oi=b?b.oi:null;nb.sg='';bars.push(nb);if(bars.length>1500)bars.shift();b=nb}
       else return;
       const prevC=bars.length>1?bars[bars.length-2].cvd:0;b.cvd=prevC+b.dl;
       if(b.x){b.sg=signal(bars.length-1)}
+      indAt(bars.length-1);
       upd(b,false);
     }
     head();
@@ -208,12 +254,16 @@ function upd(b,oiOnly){
   if(!chart)return;
   const t=b.t/1000+OFF;
   if(!oiOnly){
-    if(lastBarT&&b.t>lastBarT){markers()} // 新K线：重画信号
+    if(lastBarT&&b.t>lastBarT){indAt(bars.length-2);divAt();markers()} // 新K线：重画信号
     lastBarT=b.t;
     S.c.update({time:t,open:b.o,high:b.h,low:b.l,close:b.c});
     if(S.cvd)S.cvd.update({time:t,value:b.cvd});
+    if(S.cmf&&b.cmf!=null)S.cmf.update({time:t,value:b.cmf});
+    if(S.mfi&&b.mfi!=null)S.mfi.update({time:t,value:b.mfi});
   }
   if(S.oi&&b.oi!=null)S.oi.update({time:t,value:b.oi});
+  if(oiOnly&&bars.length>1){const i=bars.length-1,k=Math.max(1,Math.round(3600/TFS[tf])),a=bars[i-k];if(a&&a.oi&&b.oi){b.oc=(b.oi-a.oi)/a.oi*100;b.woi=Math.max(-4,Math.min(4,b.oc/(woiTyp||0.01)));if(S.woi)S.woi.update({time:t,value:b.woi,color:b.woi>=0?css('--up'):css('--dn')})}}
+  if(b.conc==null&&bars.length>1){const pb=bars[bars.length-2];b.conc=pb.conc;b.tl=pb.tl;b.al=pb.al}
   if(!hover)legend(bars.length-1);
 }
 setInterval(()=>{ // 心跳：手机切到后台回来时自动重连
@@ -242,14 +292,18 @@ function legend(i){
   const SGN={sweepU:'刺破前低收回↑',sweepD:'刺破前高收回↓',engU:'看涨吞没↑',engD:'看跌吞没↓',wickU:'长下影↑',wickD:'长上影↓'};
   const cl=b.c>=b.o?'var(--up)':'var(--dn)';
   $('leg').innerHTML=`<span>${ts}</span><span>开<b>${fp(b.o)}</b></span><span>高<b>${fp(b.h)}</b></span><span>低<b>${fp(b.l)}</b></span><span>收<b style="color:${cl}">${fp(b.c)}</b></span>`+
-    (show.oi?`<span>OI<b>${fk(b.oi)}</b></span>`:'')+(show.cvd?`<span>CVD<b>${fk(b.cvd)}</b></span>`:'')+(b.sg?`<span style="color:${b.sg.endsWith('U')?'var(--up)':'var(--dn)'}">${SGN[b.sg]}</span>`:'');
+    (show.oi?`<span>OI<b>${fk(b.oi)}</b></span>`:'')+(show.cvd?`<span>CVD<b>${fk(b.cvd)}</b></span>`:'')+(show.cmf&&b.cmf!=null?`<span>CMF<b>${b.cmf.toFixed(3)}</b></span>`:'')+(show.mfi&&b.mfi!=null?`<span>MFI<b>${b.mfi.toFixed(0)}</b></span>`:'')+
+    (show.conc&&b.conc!=null?`<span>筹码<b>${(b.conc>0?'+':'')+b.conc.toFixed(2)}</b>（大户多${b.tl.toFixed(0)}% 全体${b.al.toFixed(0)}%）</span>`:'')+
+    (show.woi&&b.woi!=null?`<span>巨鲸<b>${(b.woi>0?'+':'')+b.woi.toFixed(2)}</b>（OI ${(b.oc>0?'+':'')+b.oc.toFixed(2)}%，平常±${woiTyp.toFixed(2)}%）</span>`:'')+
+    (b.sg?`<span style="color:${b.sg.endsWith('U')?'var(--up)':'var(--dn)'}">${SGN[b.sg]}</span>`:'')+(b.dv?`<span style="color:${b.dv==='bull'?'var(--up)':'var(--dn)'}">${b.dv==='bull'?'底背离':'顶背离'}</span>`:'');
 }
 const SGS={sweepU:'刺',sweepD:'刺',engU:'吞',engD:'吞',wickU:'影',wickD:'影'};
 function markers(){
   if(!S.mk)return;
-  if(!show.sg){S.mk.setMarkers([]);return}
-  const up=css('--up'),dn=css('--dn');
-  S.mk.setMarkers(bars.filter(b=>b.x&&b.sg).map(b=>{const U=b.sg.endsWith('U');return {time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:U?'arrowUp':'arrowDown',color:U?up:dn,text:SGS[b.sg]}}));
+  const up=css('--up'),dn=css('--dn'),m=[];
+  if(show.sg)bars.forEach(b=>{if(b.x&&b.sg){const U=b.sg.endsWith('U');m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:U?'arrowUp':'arrowDown',color:U?up:dn,text:SGS[b.sg]})}});
+  if(show.dv)bars.forEach(b=>{if(b.dv){const U=b.dv==='bull';m.push({time:b.t/1000+OFF,position:U?'belowBar':'aboveBar',shape:'circle',color:U?up:dn,text:U?'底背':'顶背'})}});
+  m.sort((a,b)=>a.time-b.time);S.mk.setMarkers(m);
 }
 const RGN=Object.fromEntries(VPR);
 function vpLabel(){
@@ -348,7 +402,9 @@ function drPrim(){
           for(let i=0;i<v.v.length;i++){const y1=Y(v.lo+i*v.step),y2=Y(v.lo+(i+1)*v.step);if(y1==null||y2==null)continue;
             x.globalAlpha=i===v.pi?0.8:(i>=v.L&&i<=v.H?0.35:0.15);x.fillRect(xa,Math.min(y1,y2),v.v[i]/mx*W,Math.max(1,Math.abs(y2-y1)-0.5))}
           x.globalAlpha=1;x.strokeStyle=acc;x.textAlign='right';
-          [['VAH',v.vah,[4,3]],['POC',v.poc,[]],['VAL',v.val,[4,3]]].forEach(([n,pv,dash])=>{const y=Y(pv);if(y==null)return;x.setLineDash(dash);x.beginPath();x.moveTo(xa,y);x.lineTo(xa+w,y);x.stroke();x.setLineDash([]);x.fillText(`${n} ${fp(pv,0)}`,xa+w-3,y-3)});
+          const xr=vpCfg.ext?Math.max(xa+w,m.width):xa+w; // 自动延伸到最右边
+          [['VAH',v.vah,[4,3]],['POC',v.poc,[]],['VAL',v.val,[4,3]]].forEach(([n,pv,dash])=>{const y=Y(pv);if(y==null)return;x.setLineDash(dash);x.beginPath();x.moveTo(xa,y);x.lineTo(xr,y);x.stroke();x.setLineDash([]);x.fillText(`箱${bi+1} ${n} ${fp(pv,0)}`,Math.min(xr,m.width)-3,y-3)});
+          if(vpCfg.ext&&xr>xa+w){x.strokeStyle=wn;x.globalAlpha=0.6;x.setLineDash([2,3]);[yt,yb].forEach(y=>{x.beginPath();x.moveTo(xa+w,y);x.lineTo(xr,y);x.stroke()});x.setLineDash([]);x.globalAlpha=1;x.strokeStyle=acc}
           x.textAlign='left';x.lineWidth=1.5;x.strokeStyle=wn;x.fillStyle=wn;
         });
         const all=pend?drw.concat([{k:pend.k,a:pend.a,b:pend.a,pv:1}]):drw;
@@ -418,6 +474,7 @@ function vpsUI(){
     boxes.map(boxRow).join('')+boxRow(null)+`<p class="msg2" id="bxm" style="margin:0;font-size:12px;color:var(--warn)"></p>`+
     `<div class="row"><span>档位</span>${[60,120,240].map(v=>B('vb',v,v+' 档')).join('')}</div>`+
     `<div class="row"><span>价值区</span>${[68,70,80].map(v=>B('vv',v,v+'%')).join('')}</div>`+
+    `<div class="row"><span>延伸</span><button type="button" id="vpe" aria-pressed="${!!c.ext}">${c.ext?'VAH/POC/VAL 和箱顶箱底延伸到最新':'只画在箱里'}</button></div>`+
     `<div class="row"><span>自动VP</span><button type="button" id="vpa" aria-pressed="${!!show.vp}">${show.vp?'开（参考）':'关'}</button></div>`+
     (show.vp?`<div class="row"><span>自动区间</span>${VPR.map(([k,n])=>B('vr',k,n)).join('')}</div>`+(c.rg==='cus'?`<div class="row"><span>从</span><input type="datetime-local" id="vpst" value="${esc(c.start)}"><button type="button" id="vpgo" style="flex:0 0 auto">用这个</button></div>`:'')+
       `<div class="row"><span>分布柱</span><button type="button" id="vph" aria-pressed="${c.hist}">${c.hist?'显示中':'已隐藏'}</button></div>`:'')+
@@ -440,6 +497,7 @@ $('vps').addEventListener('click',e=>{
   }
   if(dl){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次删除';setTimeout(()=>{if(t.isConnected){t.dataset.sure='';t.textContent='删除'}},3000);return}
     boxes=boxes.filter(x=>x.id!==dl);saveB();vpsUI();drawVP();S.drP&&S.drP.req();return}
+  if(t.id==='vpe'){c.ext=!c.ext;ls.set('bc_vp',c);vpsUI();S.drP&&S.drP.req();return}
   if(t.id==='vpa'){show.vp=!show.vp;ls.set('bc_show2',show);ui();vpsUI();drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP();return}
   if(t.dataset.vr){c.rg=t.dataset.vr;if(c.rg==='cus'&&!c.start){c.start=f16(Date.now()-86400000*3)}}
   else if(t.dataset.vb)c.bins=+t.dataset.vb;
@@ -470,7 +528,13 @@ function draw(){
     S.oi.setData(bars.map(b=>b.oi==null?{time:b.t/1000+OFF}:{time:b.t/1000+OFF,value:b.oi}))}
   if(show.cvd){S.cvd=chart.addSeries(L.LineSeries,{color:wn,lineWidth:2,priceLineVisible:false,title:'CVD',priceFormat:{type:'volume'}},pane++);
     S.cvd.setData(bars.map(b=>({time:b.t/1000+OFF,value:b.cvd})))}
-  const ps=chart.panes();if(ps[0])ps[0].setStretchFactor(pane===1?1:pane===2?3:2.4);
+  const ln2=css('--line');
+  const ref=(sr,vals)=>vals.forEach(v=>sr.createPriceLine({price:v,color:ln2,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+  if(show.cmf){S.cmf=chart.addSeries(L.LineSeries,{color:'#9b7be0',lineWidth:2,priceLineVisible:false,title:'CMF',priceFormat:{type:'price',precision:3,minMove:0.001}},pane++);S.cmf.setData(ldat('cmf'));ref(S.cmf,[0,0.05,-0.05])}
+  if(show.mfi){S.mfi=chart.addSeries(L.LineSeries,{color:'#e07bb5',lineWidth:2,priceLineVisible:false,title:'MFI',priceFormat:{type:'price',precision:0,minMove:1}},pane++);S.mfi.setData(ldat('mfi'));ref(S.mfi,[20,50,80])}
+  if(show.conc){S.conc=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'筹码',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.conc.setData(hdat('conc'));ref(S.conc,[1,-1])}
+  if(show.woi){S.woi=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'巨鲸',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.woi.setData(hdat('woi'));ref(S.woi,[1,-1,2,-2])}
+  const ps=chart.panes(),np=pane-1;if(ps[0])ps[0].setStretchFactor(np===0?1:np===1?3:np===2?2.4:np===3?2.2:2);
   for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(1);
   chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+4});
   chart.subscribeCrosshairMove(p=>{if(!p||p.time==null){hover=false;legend(bars.length-1);return}hover=true;const i=bars.findIndex(b=>b.t/1000+OFF===p.time);legend(i)});
@@ -485,11 +549,11 @@ $('tfs').addEventListener('click',e=>{const b=e.target.closest('[data-tf]');if(!
 $('tgl').addEventListener('click',e=>{
   if(e.target.id==='thm'){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';ls.set('bc_theme',r.dataset.theme);ui();draw();return}
   const b=e.target.closest('[data-ly]');if(!b)return;const k=b.dataset.ly;show[k]=!show[k];ls.set('bc_show2',show);ui();
-  if(k==='sg')markers();else if(k==='vp'){drawVP();S.vpP&&S.vpP.req()}else draw();
+  if(k==='sg'||k==='dv')markers();else if(k==='vp'){drawVP();S.vpP&&S.vpP.req()}else draw();
 });
 document.documentElement.dataset.theme=ls.get('bc_theme','dark');
 ui();drUI();load();loadVP();load24();
-vpTimer=setInterval(()=>{if(show.vp&&vpCfg.rg!=='vis')loadVP();calcBoxes(true)},60000);calcBoxes(false);setInterval(load24,60000);
+vpTimer=setInterval(()=>{if(show.vp&&vpCfg.rg!=='vis')loadVP();calcBoxes(true)},60000);calcBoxes(false);setInterval(load24,60000);setInterval(loadWhale,5*60000);
 window.__bc={boxes:()=>boxes,boxVP:()=>boxVP,bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
 }
 </script>
