@@ -705,7 +705,7 @@ function rdOne(B,oi){
   const lo=L.filter(i=>i>=n-40),hi=H.filter(i=>i>=n-40);
   if(lo.length>=2){const a=lo[lo.length-2],b=lo[lo.length-1];if(B[b].l<B[a].l&&((mfi[b]!=null&&mfi[a]!=null&&mfi[b]>mfi[a])||(cmf[b]!=null&&cmf[a]!=null&&cmf[b]>cmf[a])))t.dv='bull'}
   if(!t.dv&&hi.length>=2){const a=hi[hi.length-2],b=hi[hi.length-1];if(B[b].h>B[a].h&&((mfi[b]!=null&&mfi[a]!=null&&mfi[b]<mfi[a])||(cmf[b]!=null&&cmf[a]!=null&&cmf[b]<cmf[a])))t.dv='bear'}
-  for(const i of [n-2,n-3]){const g=signal(i,B);if(g){t.sg=g;t.sgT=B[i].t;break}}
+  for(const i of [n-2]){const g=signal(i,B);if(g){t.sg=g;t.sgT=B[i].t;break}}
   return t;
 }
 function rFlow(t){
