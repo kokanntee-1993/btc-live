@@ -36,7 +36,8 @@ nav button,.tg button{min-height:38px;border:1px solid var(--line);background:va
 nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel))}
 .leg{padding:2px 12px;font-size:12px;color:var(--ink2);min-height:20px;display:flex;gap:10px;flex-wrap:wrap}
 .leg b{font-weight:600;color:var(--ink)}
-#chart{flex:1;position:relative;min-height:300px}
+#wrap{flex:1;position:relative;min-height:300px;display:flex}
+#chart{flex:1;position:relative}
 #chart .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;text-align:center}
 .tg{display:flex;gap:4px;padding:6px 8px;flex-wrap:wrap;align-items:center}
 .tg button{flex:1 1 auto;font-size:13px;padding:0 8px;min-height:36px}
@@ -46,7 +47,7 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 .dr{display:flex;gap:4px;padding:2px 8px;align-items:center;overflow-x:auto}
 .dr button{flex:1 0 auto;min-height:36px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);padding:0 9px}
 .dr button[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
-.hint{font-size:12px;color:var(--warn);padding:0 12px;min-height:0}
+.hint{position:absolute;left:8px;top:6px;z-index:3;font-size:12px;color:#111;background:var(--warn);border-radius:6px;padding:3px 8px;pointer-events:none;max-width:70%}
 .hint:empty{display:none}
 .vps{border-top:1px solid var(--line);padding:6px 8px;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
 .vps[hidden]{display:none}
@@ -67,8 +68,7 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 </header>
 <nav id="tfs" aria-label="周期"></nav>
 <div class="leg num" id="leg"></div>
-<div id="chart"><div class="msg" id="cmsg">载入图表…</div></div>
-<div class="hint" id="hint"></div>
+<div id="wrap"><div class="hint" id="hint"></div><div id="chart"><div class="msg" id="cmsg">载入图表…</div></div></div>
 <div class="dr" id="drw" aria-label="画线工具"></div>
 <div class="vp num" id="vpl"></div>
 <div class="vps" id="vps" hidden></div>
