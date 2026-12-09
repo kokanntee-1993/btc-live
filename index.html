@@ -552,7 +552,7 @@ function draw(){
   if(show.mfi){S.mfi=chart.addSeries(L.LineSeries,{color:'#e07bb5',lineWidth:2,priceLineVisible:false,title:'MFI',priceFormat:{type:'price',precision:0,minMove:1}},pane++);S.mfi.setData(ldat('mfi'));ref(S.mfi,[20,50,80])}
   if(show.conc){S.conc=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'筹码',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.conc.setData(hdat('conc'));ref(S.conc,[1,-1])}
   if(show.woi){S.woi=chart.addSeries(L.HistogramSeries,{priceLineVisible:false,title:'巨鲸',priceFormat:{type:'price',precision:2,minMove:0.01}},pane++);S.woi.setData(hdat('woi'));ref(S.woi,[1,-1,2,-2])}
-  const ps=chart.panes(),np=pane-1;if(ps[0])ps[0].setStretchFactor(np===0?1:np===1?3:np===2?2.4:np===3?2.2:2);
+  const ps=chart.panes(),np=pane-1;if(ps[0])ps[0].setStretchFactor(np===0?1:np===1?3.5:np===2?4.5:np===3?5:5.5);
   for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(1);
   chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+4});
   chart.subscribeCrosshairMove(p=>{if(!p||p.time==null){hover=false;legend(bars.length-1);return}hover=true;const i=bars.findIndex(b=>b.t/1000+OFF===p.time);legend(i)});
