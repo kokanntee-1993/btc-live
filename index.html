@@ -55,6 +55,7 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 .vps .row>span{width:4.5em;flex:none}
 .vps button{flex:1 1 auto;min-height:34px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:13px;font-weight:600;color:var(--ink2);padding:0 6px}
 .vps button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.vps .bx{border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px}
 .vps input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:34px;padding:2px 6px;flex:1}
 </style>
 </head>
@@ -80,10 +81,10 @@ nav button[aria-pressed=true],.tg button[aria-pressed=true]{border-color:var(--a
 const API='https://fapi.binance.com', WS='wss://fstream.binance.com/market/stream?streams=';
 const SYM='BTCUSDT', sym='btcusdt', OFF=8*3600; // 显示马来西亚/新加坡时间
 const TF=[['1d','日线','1d'],['4h','4小时','4h'],['1h','1小时','1h'],['15m','15分','15m'],['5m','5分','5m'],['1m','1分','5m']]; // [K线周期, 名字, OI周期]
-const LAY=[['vp','VP'],['sg','K线信号'],['oi','OI'],['cvd','CVD']];
+const LAY=[['vp','自动VP'],['sg','K线信号'],['oi','OI'],['cvd','CVD']];
 const $=id=>document.getElementById(id);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let tf=ls.get('bc_tf','1h'), show=Object.assign({vp:true,sg:true,oi:true,cvd:true},ls.get('bc_show',{}));
+let tf=ls.get('bc_tf','1h'), show=Object.assign({vp:false,sg:true,oi:true,cvd:true},(o=>{delete o.vp;return o})(ls.get('bc_show',{})),ls.get('bc_show2',{}));
 if(!TF.some(x=>x[0]===tf))tf='1h';
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fp=(n,d=1)=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -259,7 +260,10 @@ function vpLabel(){
 function drawVP(){
   if(S.vpl&&S.c)S.vpl.forEach(l=>S.c.removePriceLine(l));S.vpl=[];
   const box=$('vpl');
-  box.innerHTML=`<button type="button" id="vpo">VP ⚙ ${esc(vpLabel())}</button>`+(vp?`<span>VAH <b>${fp(vp.vah,0)}</b></span><span>POC <b>${fp(vp.poc,0)}</b></span><span>VAL <b>${fp(vp.val,0)}</b></span>`:'');
+  const lb=boxes[boxes.length-1],lv=lb&&boxVP[lb.id];
+  box.innerHTML=`<button type="button" id="vpo">VP箱 ⚙ ${boxes.length?boxes.length+' 个':'还没有，点这里填或用「VP箱」工具画'}</button>`+
+    (lv?`<span>箱${boxes.length}</span><span>VAH <b>${fp(lv.vah,0)}</b></span><span>POC <b>${fp(lv.poc,0)}</b></span><span>VAL <b>${fp(lv.val,0)}</b></span>`:'')+
+    (show.vp?`<span>自动VP ${esc(vpLabel())}${vp?` · ${fp(vp.vah,0)} / ${fp(vp.poc,0)} / ${fp(vp.val,0)}`:''}</span>`:'');
   if(S.vpP)S.vpP.req();
   if(!S.c||!show.vp||!vp)return;
   const acc=css('--acc');
@@ -302,6 +306,23 @@ function tOf(l){
   if(l<=0)return tsec(0)+l*d;
   const a=Math.floor(l);return tsec(a)+(l-a)*(tsec(a+1)-tsec(a));
 }
+/* ---------- 我的 VP 箱：自己定开始/结束（和箱顶箱底），算这一段的成交量分布 ---------- */
+let boxes=ls.get('bc_vpbox',[]);const boxVP={};
+const saveB=()=>ls.set('bc_vpbox',boxes);
+const IVS=[['1m',60],['5m',300],['15m',900],['1h',3600],['4h',14400],['1d',86400]];
+const f16=ms=>new Date(ms+OFF*1000).toISOString().slice(0,16);
+const p16=v=>{const t=Date.parse(v+':00+08:00');return isFinite(t)?t:null};
+async function calcBox(b){
+  const end=b.t1||Date.now(),span=(end-b.t0)/1000;
+  if(!(span>0)){boxVP[b.id]=null;return}
+  const iv=IVS.find(([,x])=>span/x<=1500)||IVS[5];
+  try{const k=await getJ(`${API}/fapi/v1/klines?symbol=${SYM}&interval=${iv[0]}&startTime=${b.t0}&endTime=${end}&limit=1500`);
+    const v=k.length?calcVP(k.map(parseK),vpCfg.bins,vpCfg.va):null;if(v)v.iv=iv[0];boxVP[b.id]=v}catch(e){}
+  S.drP&&S.drP.req();drawVP();if(!$('vps').hidden&&!document.activeElement.closest?.('#vps'))vpsUI();
+}
+const calcBoxes=live=>boxes.forEach(b=>{if(!live||!b.t1)calcBox(b)});
+const bTop=b=>{const v=boxVP[b.id];return b.top!=null?b.top:v?v.lo+v.step*v.v.length:null};
+const bBot=b=>{const v=boxVP[b.id];return b.bot!=null?b.bot:v?v.lo:null};
 function lx(ts,l){ // 逻辑位置 → 横坐标（库只认整数，小数自己插值）
   const a=Math.floor(l),xa=ts.logicalToCoordinate(a);if(xa==null)return null;
   if(l===a)return xa;const xb=ts.logicalToCoordinate(a+1);return xb==null?xa:xa+(l-a)*(xb-xa);
@@ -314,6 +335,22 @@ function drPrim(){
       const X=tt=>{const l=lgOf(tt);return l==null?null:lx(ts,l)},Y=p=>S.c.priceToCoordinate(p);
       t.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{
         const wn=css('--warn');x.lineWidth=1.5;x.strokeStyle=wn;x.fillStyle=wn;x.font='11px system-ui';
+        const acc=css('--acc');
+        boxes.forEach((b,bi)=>{
+          const v=boxVP[b.id],top=bTop(b),bot=bBot(b);if(top==null||bot==null)return;
+          const xa=X(b.t0/1000+OFF),xe=b.t1?X(b.t1/1000+OFF):lx(ts,bars.length+1),yt=Y(top),yb=Y(bot);
+          if(xa==null||xe==null||yt==null||yb==null)return;
+          const w=Math.max(4,xe-xa);
+          x.globalAlpha=0.07;x.fillStyle=wn;x.fillRect(xa,yt,w,yb-yt);x.globalAlpha=1;x.strokeStyle=wn;x.lineWidth=1.5;x.strokeRect(xa,yt,w,yb-yt);
+          x.fillStyle=wn;x.fillText(`箱${bi+1} 顶 ${fp(top,0)}`,xa+3,yt-4);x.fillText(`底 ${fp(bot,0)}`,xa+3,yb+12);
+          if(!v)return;
+          const mx=Math.max(...v.v)||1,W=w*0.5;x.fillStyle=acc;
+          for(let i=0;i<v.v.length;i++){const y1=Y(v.lo+i*v.step),y2=Y(v.lo+(i+1)*v.step);if(y1==null||y2==null)continue;
+            x.globalAlpha=i===v.pi?0.8:(i>=v.L&&i<=v.H?0.35:0.15);x.fillRect(xa,Math.min(y1,y2),v.v[i]/mx*W,Math.max(1,Math.abs(y2-y1)-0.5))}
+          x.globalAlpha=1;x.strokeStyle=acc;x.textAlign='right';
+          [['VAH',v.vah,[4,3]],['POC',v.poc,[]],['VAL',v.val,[4,3]]].forEach(([n,pv,dash])=>{const y=Y(pv);if(y==null)return;x.setLineDash(dash);x.beginPath();x.moveTo(xa,y);x.lineTo(xa+w,y);x.stroke();x.setLineDash([]);x.fillText(`${n} ${fp(pv,0)}`,xa+w-3,y-3)});
+          x.textAlign='left';x.lineWidth=1.5;x.strokeStyle=wn;x.fillStyle=wn;
+        });
         const all=pend?drw.concat([{k:pend.k,a:pend.a,b:pend.a,pv:1}]):drw;
         all.forEach(d=>{
           const ya=Y(d.a.p);if(ya==null)return;
@@ -327,7 +364,7 @@ function drPrim(){
       });
     }})}]}};
 }
-const MODES=[['h','横线','点一下图，放一条横线'],['t','趋势线','点起点，再点终点'],['r','矩形','点一个角，再点对角（可当箱体）'],['x','删除','点一下要删的线']];
+const MODES=[['v','VP箱','点箱体一个角，再点对角；点到最新K线右边 = 到现在'],['h','横线','点一下图，放一条横线'],['t','趋势线','点起点，再点终点'],['r','矩形','点一个角，再点对角（可当箱体）'],['x','删除','点一下要删的线']];
 function drUI(){
   $('drw').innerHTML=MODES.map(([k,n])=>`<button type="button" data-md="${k}" aria-pressed="${mode===k}">${n}</button>`).join('')+`<button type="button" id="dru">撤销</button><button type="button" id="drc">清空</button>`;
   $('hint').textContent=mode?(pend?'再点一下完成':MODES.find(m=>m[0]===mode)[2])+'（再点按钮取消）':'';
@@ -345,9 +382,16 @@ function onTap(p){
   const l=chart.timeScale().coordinateToLogical(p.point.x),pr=S.c.coordinateToPrice(p.point.y);
   if(l==null||pr==null)return;
   const pt={t:tOf(l),p:pr};
-  if(mode==='x'){let bi=-1,bd=14;drw.forEach((d,i)=>{const v=dist(p.point.x,p.point.y,d);if(v<bd){bd=v;bi=i}});if(bi>=0){drw.splice(bi,1);saveD()}}
+  if(mode==='x'){let bi=-1,bd=14;drw.forEach((d,i)=>{const v=dist(p.point.x,p.point.y,d);if(v<bd){bd=v;bi=i}});
+    if(bi>=0){drw.splice(bi,1);saveD()}
+    else{const k=boxes.findIndex(b=>{const t=bTop(b),o=bBot(b);return t!=null&&dist(p.point.x,p.point.y,{k:'r',a:{t:b.t0/1000+OFF,p:t},b:{t:b.t1?b.t1/1000+OFF:tOf(bars.length+1),p:o}})<14});if(k>=0){boxes.splice(k,1);saveB();drawVP()}}}
   else if(mode==='h'){drw.push({k:'h',a:pt});saveD()}
   else if(!pend){pend={k:mode,a:pt}}
+  else if(pend.k==='v'){
+    const ta=Math.min(pend.a.t,pt.t),tb=Math.max(pend.a.t,pt.t),live=lgOf(tb)>=bars.length-1.5;
+    const b={id:'b'+Date.now(),top:Math.round(Math.max(pend.a.p,pt.p)),bot:Math.round(Math.min(pend.a.p,pt.p)),t0:(ta-OFF)*1000,t1:live?null:(tb-OFF)*1000};
+    boxes.push(b);saveB();pend=null;mode='';calcBox(b);drawVP();
+  }
   else{drw.push({k:pend.k,a:pend.a,b:pt});pend=null;saveD()}
   drUI();S.drP&&S.drP.req();
 }
@@ -357,27 +401,54 @@ $('drw').addEventListener('click',e=>{
   else{const b=e.target.closest('[data-md]');if(!b)return;mode=mode===b.dataset.md?'':b.dataset.md;pend=null}
   drUI();S.drP&&S.drP.req();
 });
-/* ---------- VP 设置 ---------- */
+/* ---------- VP 箱 + 设置 ---------- */
+function boxRow(b,i){
+  const v=b?boxVP[b.id]:null,id=b?b.id:'new';
+  return `<div class="bx" data-box="${id}"><div class="row"><b style="width:4.5em">${b?'箱 '+(i+1):'新增'}</b>`+
+    `<input type="number" inputmode="decimal" data-f="top" placeholder="箱顶" value="${b&&b.top!=null?b.top:''}" aria-label="箱顶">`+
+    `<input type="number" inputmode="decimal" data-f="bot" placeholder="箱底" value="${b&&b.bot!=null?b.bot:''}" aria-label="箱底"></div>`+
+    `<div class="row"><span>开始</span><input type="datetime-local" data-f="t0" value="${b?f16(b.t0):''}"></div>`+
+    `<div class="row"><span>结束</span><input type="datetime-local" data-f="t1" value="${b&&b.t1?f16(b.t1):''}"><span style="width:auto;font-size:12px">空着 = 到现在</span></div>`+
+    `<div class="row">`+(b?`<button type="button" data-bs="${id}">保存修改</button><button type="button" data-bd="${id}">删除</button>`:`<button type="button" data-bs="new">新增这个 VP 箱</button>`)+`</div>`+
+    (v?`<div class="row" style="font-size:12px">VAH <b style="color:var(--acc)">&nbsp;${fp(v.vah,0)}</b>&nbsp; POC <b style="color:var(--acc)">&nbsp;${fp(v.poc,0)}</b>&nbsp; VAL <b style="color:var(--acc)">&nbsp;${fp(v.val,0)}</b>&nbsp;（${v.iv} K线算）</div>`:'')+`</div>`;
+}
 function vpsUI(){
   const c=vpCfg,B=(k,v,n)=>`<button type="button" data-${k}="${v}" aria-pressed="${String(c[k==='vr'?'rg':k==='vb'?'bins':'va'])===String(v)}">${n}</button>`;
-  $('vps').innerHTML=`<div class="row"><span>区间</span>${VPR.map(([k,n])=>B('vr',k,n)).join('')}</div>`+
-    (c.rg==='cus'?`<div class="row"><span>从</span><input type="datetime-local" id="vpst" value="${esc(c.start)}"><button type="button" id="vpgo" style="flex:0 0 auto">用这个</button></div>`:'')+
+  $('vps').innerHTML=`<div class="row" style="font-size:12px;color:var(--muted)">VP 箱：箱顶、箱底是关键位，VP 只算开始到结束这段的成交。箱顶箱底空着就用这段的最高最低。时间按马来西亚/新加坡时间。也可以用图下面的「VP箱」直接在图上点两个角。</div>`+
+    boxes.map(boxRow).join('')+boxRow(null)+`<p class="msg2" id="bxm" style="margin:0;font-size:12px;color:var(--warn)"></p>`+
     `<div class="row"><span>档位</span>${[60,120,240].map(v=>B('vb',v,v+' 档')).join('')}</div>`+
     `<div class="row"><span>价值区</span>${[68,70,80].map(v=>B('vv',v,v+'%')).join('')}</div>`+
-    `<div class="row"><span>分布柱</span><button type="button" id="vph" aria-pressed="${c.hist}">${c.hist?'显示中':'已隐藏'}</button><button type="button" id="vpx">收起</button></div>`+
-    `<div class="row" style="font-size:12px;color:var(--muted)">时间按马来西亚/新加坡时间。"看到的范围"会跟着你拖动、缩放的图重新算。</div>`;
+    `<div class="row"><span>自动VP</span><button type="button" id="vpa" aria-pressed="${!!show.vp}">${show.vp?'开（参考）':'关'}</button></div>`+
+    (show.vp?`<div class="row"><span>自动区间</span>${VPR.map(([k,n])=>B('vr',k,n)).join('')}</div>`+(c.rg==='cus'?`<div class="row"><span>从</span><input type="datetime-local" id="vpst" value="${esc(c.start)}"><button type="button" id="vpgo" style="flex:0 0 auto">用这个</button></div>`:'')+
+      `<div class="row"><span>分布柱</span><button type="button" id="vph" aria-pressed="${c.hist}">${c.hist?'显示中':'已隐藏'}</button></div>`:'')+
+    `<div class="row"><button type="button" id="vpx">收起</button></div>`;
 }
 $('vpl').addEventListener('click',e=>{if(e.target.id==='vpo'){const v=$('vps');v.hidden=!v.hidden;if(!v.hidden)vpsUI()}});
 $('vps').addEventListener('click',e=>{
   const t=e.target,c=vpCfg;let re=true;
-  if(t.dataset.vr){c.rg=t.dataset.vr;if(c.rg==='cus'&&!c.start){const d=new Date(Date.now()+OFF*1000-86400000*3);c.start=d.toISOString().slice(0,16)}}
+  const sv=t.dataset.bs,dl=t.dataset.bd;
+  if(sv){
+    const row=t.closest('[data-box]'),g=k=>row.querySelector(`[data-f="${k}"]`).value.trim();
+    const top=g('top')===''?null:+g('top'),bot=g('bot')===''?null:+g('bot'),t0=p16(g('t0')),t1=g('t1')?p16(g('t1')):null;
+    const m=$('bxm');
+    if(!t0){m.textContent='要填开始时间。';return}
+    if(t0>=Date.now()){m.textContent='开始时间不能在未来。';return}
+    if(t1!=null&&t1<=t0){m.textContent='结束要晚于开始，或者空着表示到现在。';return}
+    if(top!=null&&bot!=null&&!(top>bot)){m.textContent='箱顶要比箱底高。';return}
+    let b;if(sv==='new'){b={id:'b'+Date.now()};boxes.push(b)}else b=boxes.find(x=>x.id===sv);
+    Object.assign(b,{top,bot,t0,t1});saveB();vpsUI();$('bxm').textContent='已保存，正在算…';calcBox(b);drawVP();S.drP&&S.drP.req();return;
+  }
+  if(dl){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='再点一次删除';setTimeout(()=>{if(t.isConnected){t.dataset.sure='';t.textContent='删除'}},3000);return}
+    boxes=boxes.filter(x=>x.id!==dl);saveB();vpsUI();drawVP();S.drP&&S.drP.req();return}
+  if(t.id==='vpa'){show.vp=!show.vp;ls.set('bc_show2',show);ui();vpsUI();drawVP();S.vpP&&S.vpP.req();if(show.vp)loadVP();return}
+  if(t.dataset.vr){c.rg=t.dataset.vr;if(c.rg==='cus'&&!c.start){c.start=f16(Date.now()-86400000*3)}}
   else if(t.dataset.vb)c.bins=+t.dataset.vb;
   else if(t.dataset.vv)c.va=+t.dataset.vv;
   else if(t.id==='vph'){c.hist=!c.hist;re=false;S.vpP&&S.vpP.req()}
   else if(t.id==='vpgo'){c.start=$('vpst').value}
   else if(t.id==='vpx'){$('vps').hidden=true;return}
   else return;
-  ls.set('bc_vp',c);vpsUI();if(re){vp=null;drawVP();loadVP()}
+  ls.set('bc_vp',c);vpsUI();if(re){vp=null;drawVP();loadVP();if(t.dataset.vb||t.dataset.vv)calcBoxes(false)}
 });
 function draw(){
   const L=window.LightweightCharts;
@@ -413,13 +484,13 @@ function ui(){
 $('tfs').addEventListener('click',e=>{const b=e.target.closest('[data-tf]');if(!b||b.dataset.tf===tf)return;tf=b.dataset.tf;ls.set('bc_tf',tf);ui();load()});
 $('tgl').addEventListener('click',e=>{
   if(e.target.id==='thm'){const r=document.documentElement;r.dataset.theme=r.dataset.theme==='light'?'dark':'light';ls.set('bc_theme',r.dataset.theme);ui();draw();return}
-  const b=e.target.closest('[data-ly]');if(!b)return;const k=b.dataset.ly;show[k]=!show[k];ls.set('bc_show',show);ui();
+  const b=e.target.closest('[data-ly]');if(!b)return;const k=b.dataset.ly;show[k]=!show[k];ls.set('bc_show2',show);ui();
   if(k==='sg')markers();else if(k==='vp'){drawVP();S.vpP&&S.vpP.req()}else draw();
 });
 document.documentElement.dataset.theme=ls.get('bc_theme','dark');
 ui();drUI();load();loadVP();load24();
-vpTimer=setInterval(()=>{if(vpCfg.rg!=='vis')loadVP()},60000);setInterval(load24,60000);
-window.__bc={bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
+vpTimer=setInterval(()=>{if(show.vp&&vpCfg.rg!=='vis')loadVP();calcBoxes(true)},60000);calcBoxes(false);setInterval(load24,60000);
+window.__bc={boxes:()=>boxes,boxVP:()=>boxVP,bars:()=>bars,vp:()=>vp,tf:()=>tf,drw:()=>drw,chart:()=>chart,S:()=>S,cfg:()=>vpCfg};
 }
 </script>
 </body>
