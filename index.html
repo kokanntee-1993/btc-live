@@ -730,7 +730,7 @@ function swPrim(){
         }
         swPin.forEach(q=>{const y=Y(q.p);if(y==null)return;const co=SWC[q.tf]||css('--acc');
           x.strokeStyle=co;x.fillStyle=co;x.lineWidth=2;x.globalAlpha=1;x.beginPath();x.moveTo(0,y);x.lineTo(m.width,y);x.stroke();
-          x.textAlign='left';x.font='bold 11px system-ui';x.fillText('📍'+SWN[q.tf]+(q.hi?'高 ':'低 ')+fp(q.p,0),4,y-4);x.font='10px system-ui';
+          x.textAlign='left';x.font='bold 11px system-ui';x.fillText('◆固定 '+SWN[q.tf]+(q.hi?'高 ':'低 ')+fp(q.p,0),4,y-4);x.font='10px system-ui';
           swHit.push({x1:0,x2:m.width,y,pin:q});});
         x.textAlign='left';
       });
